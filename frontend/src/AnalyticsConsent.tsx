@@ -44,7 +44,20 @@ export default function AnalyticsConsent(){
       <h2 id="analytics-heading">Optional puzzle analytics</h2>
       <p>Share this browser’s puzzle progress and other usage stats so I know when crosswords are solved and can create new ones.</p>
       <p className="analytics-status" role="status">{status}</p>
-      {blocked&&<p id="privacy-block-reason">Your browser sends a Do Not Track or Global Privacy Control signal. We respect it, so analytics stays off.</p>}
+      {blocked&&<>
+        <p id="privacy-block-reason">Your browser sends a Do Not Track or Global Privacy Control signal. We respect it, so analytics stays off.</p>
+        <details className="analytics-guide">
+          <summary>Browser privacy settings guide</summary>
+          <dl>
+            <dt>Android</dt><dd>Chrome: ⋮ → Settings → Privacy and security → Do Not Track.</dd>
+            <dt>iPhone / iPad</dt><dd>Safari: Settings → Apps → Safari → Privacy &amp; Security. Chrome on iOS has no DNT switch.</dd>
+            <dt>Windows</dt><dd>Chrome / Edge: Settings → Privacy → search for Do Not Track.</dd>
+            <dt>Mac</dt><dd>Chrome: Settings → Privacy and security → Do Not Track. Safari: Settings → Privacy.</dd>
+            <dt>Firefox</dt><dd>Settings → Privacy &amp; Security → Website Privacy Preferences (GPC). On Android, see Enhanced Tracking Protection.</dd>
+          </dl>
+          <p>Options vary by browser. Safari’s cross-site tracking controls are different from DNT/GPC. You can keep your privacy settings and play normally.</p>
+        </details>
+      </>}
       {!available&&<p>Analytics is currently unavailable.</p>}
       {error&&<p role="alert">{error}</p>}
       <div className="analytics-actions">

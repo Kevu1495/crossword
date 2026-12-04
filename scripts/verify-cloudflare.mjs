@@ -175,6 +175,11 @@ try {
       const protectedPage=await preparePage(signal);
       assert.equal(await protectedPage.p.getByRole("button",{name:"Accept analytics",exact:true}).isDisabled(),true);
       assert.equal(await protectedPage.p.getByText("Your browser sends a Do Not Track or Global Privacy Control signal.",{exact:false}).isVisible(),true);
+      await protectedPage.p.getByText("Browser privacy settings guide",{exact:true}).click();
+      for(const platform of ["Android","iPhone / iPad","Windows","Mac"]){
+        assert.equal(await protectedPage.p.locator(".analytics-guide dt").getByText(platform,{exact:true}).isVisible(),true);
+      }
+      assert.equal(await protectedPage.p.getByRole("button",{name:"Accept analytics",exact:true}).isDisabled(),true);
       await protectedPage.p.getByRole("button",{name:"Continue playing",exact:true}).click();
       assert.equal(protectedPage.posts.length,0);
       assert.equal(await protectedPage.p.evaluate(()=>localStorage.getItem("crossword:analytics:token:v2")),null);
