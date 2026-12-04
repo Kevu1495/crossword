@@ -11,6 +11,7 @@ import {
 } from "./puzzle";
 import type { Difficulty, Entry, Progress, Puzzle } from "./puzzle";
 import puzzleData from "./puzzles.json";
+import { analyticsEnabled, setAnalyticsEnabled, report, reportPage, recordCompletion, localCompletionCount } from "./analytics";
 const pool = puzzleData as Puzzle[];
 const empty: Progress = { letters: {}, revealed: [] };
 const completionMessages = [
@@ -88,6 +89,9 @@ export default function App() {
     "new" | "restart" | "reveal" | "complete" | null
   >(null);
   const [loading, setLoading] = useState(false);
+  const [shareMetrics, setShareMetrics] = useState(analyticsEnabled);
+  const [localCompleted, setLocalCompleted] = useState(localCompletionCount);
+  const started = useRef(false);
   const [storageAvailable, setStorageAvailable] = useState(true);
   const [seen, setSeen] = useState<string[]>(() => {
     const saved = stored<unknown>("crossword:seen", []);
@@ -115,6 +119,7 @@ export default function App() {
         }),
       )
     : [];
+  useEffect(() => { reportPage(); }, []);
   useEffect(() => {
     if (!puzzle) return;
     try {
@@ -133,6 +138,8 @@ export default function App() {
   useEffect(() => {
     const previous = previousCompletion.current;
     if (previous.id === puzzle?.id && !previous.complete && complete) {
+      recordCompletion(puzzle);
+      setLocalCompleted(localCompletionCount());
       setCompletionMessage((previousMessage) => {
         const choices = completionMessages.filter(
           (message) => message !== previousMessage,
@@ -175,6 +182,7 @@ export default function App() {
     focusCell(key(row, col));
   }
   function update(k: string, value: string) {
+    if (value && !started.current) { started.current = true; report("puzzle_start", puzzle); }
     setProgress((previous) => {
       const letters = { ...previous.letters };
       if (value) letters[k] = value;
@@ -251,6 +259,7 @@ export default function App() {
     }
   }
   async function load(nextSize = size, nextDifficulty = difficulty) {
+    report("puzzle_request", { size: nextSize, difficulty: nextDifficulty });
     const request = ++requestNumber.current;
     setLoading(true);
     setDialog(null);
@@ -290,12 +299,14 @@ export default function App() {
         );
         return;
       }
+      if (previousIds.includes(next.id)) report("repeat_served", next);
       if (next.id === puzzle.id) {
         setMessage(
           "You’ve tried every available puzzle in this mode. Your current puzzle is saved.",
         );
         return;
       }
+      started.current = false;
       setPuzzle(next);
       setSize(nextSize);
       setDifficulty(nextDifficulty);
@@ -341,6 +352,8 @@ export default function App() {
     );
   }
   function reveal(word = false) {
+    if (!started.current) { started.current = true; report("puzzle_start", puzzle); }
+    report("reveal", puzzle);
     const targets = word
       ? cells(active)
       : cells(active).filter((c) => key(c.row, c.col) === selected);
@@ -678,6 +691,15 @@ export default function App() {
               browser.
             </p>
           </details>
+          <details>
+            <summary>Privacy &amp; puzzle statistics</summary>
+            <p>Completed distinct puzzles recorded in this browser since statistics were introduced: {localCompleted}.</p>
+            <p>Optional anonymous daily counts help us add more puzzles. We do not send player or device identifiers, IP addresses, individual puzzle IDs, or your answers in analytics events. Your saved puzzles stay on this browser.</p>
+            <label><input type="checkbox" checked={shareMetrics} onChange={(e) => {
+              setAnalyticsEnabled(e.target.checked);
+              setShareMetrics(analyticsEnabled());
+            }} /> Share aggregate gameplay statistics</label>
+          </details>
           <Flower small />
         </footer>
       </main>
@@ -756,6 +778,8 @@ export default function App() {
                   className="primary-button"
                   onClick={() => {
                     if (dialog === "restart") {
+                      report("restart", puzzle);
+                      started.current = false;
                       setProgress(empty);
                       setWrong([]);
                       setDialog(null);

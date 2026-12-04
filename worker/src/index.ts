@@ -1,3 +1,4 @@
+import { acceptAnalytics } from "./analytics";
 import type { Puzzle } from "../../frontend/src/puzzle";
 import type { InferEnv, UnwrapConfig } from "cf/config";
 import type config from "../../cloudflare.config";
@@ -41,6 +42,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    if (url.pathname === "/api/analytics") return acceptAnalytics(request, env.DB);
     if (request.method !== "GET")
       return new Response(null, { status: 405, headers: { Allow: "GET" } });
     if (url.pathname === "/api/health") return json({ status: "ok" });
