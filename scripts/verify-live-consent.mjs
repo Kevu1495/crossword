@@ -28,4 +28,23 @@ try{
  assert.equal(posts.length,0);
  await ctx.close();
  }
+ for(const signal of ["DNT","GPC"]){
+ const ctx=await browser.newContext({viewport:{width:360,height:740},isMobile:true,hasTouch:true,extraHTTPHeaders:signal==="DNT"?{"DNT":"1"}:{"Sec-GPC":"1"}});
+ await ctx.addInitScript(flag=>{if(flag==="DNT")Object.defineProperty(navigator,"doNotTrack",{get:()=>"1"});else Object.defineProperty(navigator,"globalPrivacyControl",{get:()=>true});},signal);
+ const p=await ctx.newPage();const posts=[];
+ await p.route("**/api/analytics",r=>{posts.push(r.request().method());return r.abort();});
+ await p.goto(origin,{waitUntil:"domcontentloaded"});
+ await p.getByRole("heading",{name:"Optional puzzle analytics",exact:true}).waitFor({state:"visible",timeout:15000});
+ const accept=p.getByRole("button",{name:"Accept analytics",exact:true});
+ assert.equal(await accept.isVisible(),true);
+ assert.equal(await accept.isDisabled(),true);
+ assert.equal(await p.getByRole("button",{name:"Reject optional",exact:true}).isEnabled(),true);
+ assert.equal(await p.getByText("Your browser sends a Do Not Track or Global Privacy Control signal.",{exact:false}).isVisible(),true);
+ await p.getByRole("button",{name:"Continue playing",exact:true}).click();
+ assert.equal(await p.getByRole("heading",{name:"Optional puzzle analytics",exact:true}).count(),0);
+ assert.equal(posts.length,0);
+ assert.equal(await p.evaluate(()=>localStorage.getItem("crossword:analytics:token:v2")),null);
+ console.log(signal+": explanation and disabled Accept visible; dismissal sends no analytics.");
+ await ctx.close();
+ }
 }finally{await browser.close();}
