@@ -42,7 +42,7 @@ export default function AnalyticsConsent(){
   return <aside className="analytics-preferences" aria-label="Privacy preferences">
     {open?<section className="analytics-banner" aria-labelledby="analytics-heading">
       <h2 id="analytics-heading">Optional puzzle analytics</h2>
-      <p>Share this browser’s puzzle progress and other usage stats to help improve puzzles.</p>
+      <p>Share this browser’s puzzle progress and other usage stats so I know when crosswords are solved and can create new ones.</p>
       <p className="analytics-status" role="status">{status}</p>
       {blocked&&<p id="privacy-block-reason">Your browser sends a Do Not Track or Global Privacy Control signal. We respect it, so analytics stays off.</p>}
       {!available&&<p>Analytics is currently unavailable.</p>}
