@@ -9,7 +9,7 @@ Collection is OFF by default on both client and server. To activate later, set V
 - Resumed saved progress, switch away from unfinished puzzle (not necessarily permanent abandonment), check word, letter and word reveals, load failure.
 - Coarse estimated active interaction time bands for completed play segments; capped gaps, hidden/blur pauses, no exact solving duration. Reloads/resumes do not recover prior elapsed time. No per-player server report.
 - Published inventory by all nine modes, recent aggregate demand and repeat signals. Recent distinct completion events are not unique players, and do not imply depletion of inventory.
-- All new daily buckets are IST, starting at 00:00 IST. 0002 UTC table is preserved separately; 0003 adds a new table. No retrospective completion backfill.
+- New daily buckets use UTC midnight (migration 0006). Older daily records are preserved as whole time ranges displayed in UTC; the earlier 0002 UTC table remains separate. No retrospective completion backfill. Existing consent expiry boundaries are preserved in UTC; new profiles expire on a UTC day boundary.
 
 ## Release gates
 1. Backup production D1 privately; verify recovery. Do not put exports or visitor data in the public repository.

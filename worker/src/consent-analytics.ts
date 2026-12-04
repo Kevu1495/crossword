@@ -1,4 +1,4 @@
-import { istDay, validEvent } from "./analytics";
+import { utcDay, validEvent } from "./analytics";
 
 const reply = (status: number) => new Response(null,{status,headers:{"Cache-Control":"no-store"}});
 const tokenPattern = /^[0-9a-f]{64}$/;
@@ -34,6 +34,7 @@ export async function consentAnalytics(request: Request,db: D1Database): Promise
       // Withdrawal works even if collection is switched off.
       await db.batch([
         db.prepare("DELETE FROM analytics_browser_daily WHERE browser_key=?1").bind(key),
+        db.prepare("DELETE FROM analytics_browser_daily_utc WHERE browser_key=?1").bind(key),
         db.prepare("DELETE FROM analytics_browser_completed WHERE browser_key=?1").bind(key),
         db.prepare("DELETE FROM analytics_browsers WHERE browser_key=?1").bind(key)
       ]);
@@ -42,13 +43,13 @@ export async function consentAnalytics(request: Request,db: D1Database): Promise
     if(request.headers.get("Sec-GPC")==="1" || request.headers.get("DNT")==="1")return reply(403);
     const setting=await db.prepare("SELECT enabled FROM analytics_settings WHERE id=1").first<{enabled:number}>();
     if(setting?.enabled!==1)return reply(503);
-    const today=istDay(new Date());
+    const today=utcDay(new Date());
     const cf=(request as Request & {cf?:{country?:string}}).cf;
     const country=/^[A-Z]{2}$/.test(cf?.country??"") ? cf!.country! : "ZZ";
     const {device,os,browser}=deviceMetadata(request.headers.get("User-Agent")??"");
     if(v.action==="register" && Object.keys(v).sort().join(",")==="action,token"){
-      const expiry=istDay(new Date(Date.now()+90*86400000));
-      await db.prepare("INSERT OR IGNORE INTO analytics_browsers(browser_key,consent_day,expires_day,last_day,country,device,os,browser) VALUES (?1,?2,?3,?2,?4,?5,?6,?7)").bind(key,today,expiry,country,device,os,browser).run();
+      const expiry=utcDay(new Date(Date.now()+90*86400000));
+      await db.prepare("INSERT OR IGNORE INTO analytics_browsers(browser_key,consent_day,expires_day,last_day,country,device,os,browser,consent_day_utc,last_day_utc,expires_at_utc) VALUES (?1,?2,?3,?2,?4,?5,?6,?7,?2,?2,?3 || ' 00:00:00')").bind(key,today,expiry,country,device,os,browser).run();
       return reply(204);
     }
     if(v.action!=="event" || Object.keys(v).sort().join(",")!=="action,difficulty,event,puzzle_id,size,token")return reply(400);
@@ -60,17 +61,17 @@ export async function consentAnalytics(request: Request,db: D1Database): Promise
       const puzzle=await db.prepare("SELECT id FROM puzzles WHERE id=?1 AND published=1 AND size=?2 AND difficulty=?3").bind(v.puzzle_id,event.size,event.difficulty).first();
       if(!puzzle)return reply(400);
     }else if(v.puzzle_id!==null)return reply(400);
-    const registered=await db.prepare("SELECT browser_key FROM analytics_browsers WHERE browser_key=?1 AND expires_day>?2").bind(key,today).first();
+    const registered=await db.prepare("SELECT browser_key FROM analytics_browsers WHERE browser_key=?1 AND COALESCE(expires_at_utc,datetime(expires_day,'-330 minutes'))>datetime('now')").bind(key).first();
     if(!registered)return reply(410);
     // INSERT ... SELECT checks registration again at write time; no re-creation after withdrawal.
-    const active="EXISTS(SELECT 1 FROM analytics_browsers WHERE browser_key=?1 AND expires_day>?2)";
+    const active="EXISTS(SELECT 1 FROM analytics_browsers WHERE browser_key=?1 AND COALESCE(expires_at_utc,datetime(expires_day,'-330 minutes'))>datetime('now'))";
     const writes=[
-      db.prepare("UPDATE analytics_browsers SET last_day=?2,country=?3,device=?4,os=?5,browser=?6 WHERE browser_key=?1 AND expires_day>?2").bind(key,today,country,device,os,browser),
-      db.prepare("INSERT INTO analytics_browser_daily(browser_key,day_ist,country,event,size,difficulty,count) SELECT ?1,?2,?3,?4,?5,?6,1 WHERE "+active+" ON CONFLICT(browser_key,day_ist,country,event,size,difficulty) DO UPDATE SET count=count+1").bind(key,today,country,event.event,event.size,event.difficulty),
-      db.prepare("INSERT INTO analytics_daily_ist(day_ist,event,size,difficulty,count) SELECT ?2,?3,?4,?5,1 WHERE "+active+" ON CONFLICT(day_ist,event,size,difficulty) DO UPDATE SET count=count+1").bind(key,today,event.event,event.size,event.difficulty)
+      db.prepare("UPDATE analytics_browsers SET last_day_utc=?2,country=?3,device=?4,os=?5,browser=?6 WHERE browser_key=?1 AND COALESCE(expires_at_utc,datetime(expires_day,'-330 minutes'))>datetime('now')").bind(key,today,country,device,os,browser),
+      db.prepare("INSERT INTO analytics_browser_daily_utc(browser_key,day_utc,country,event,size,difficulty,count) SELECT ?1,?2,?3,?4,?5,?6,1 WHERE "+active+" ON CONFLICT(browser_key,day_utc,country,event,size,difficulty) DO UPDATE SET count=count+1").bind(key,today,country,event.event,event.size,event.difficulty),
+      db.prepare("INSERT INTO analytics_daily_utc(day_utc,event,size,difficulty,count) SELECT ?2,?3,?4,?5,1 WHERE "+active+" ON CONFLICT(day_utc,event,size,difficulty) DO UPDATE SET count=count+1").bind(key,today,event.event,event.size,event.difficulty)
     ];
     if(completed){
-      writes.push(db.prepare("INSERT INTO analytics_daily_ist(day_ist,event,size,difficulty,count) SELECT ?2,'unique_complete',?4,?5,1 WHERE "+active+" AND NOT EXISTS(SELECT 1 FROM analytics_browser_completed WHERE browser_key=?1 AND puzzle_id=?3) ON CONFLICT(day_ist,event,size,difficulty) DO UPDATE SET count=count+1").bind(key,today,v.puzzle_id,event.size,event.difficulty));
+      writes.push(db.prepare("INSERT INTO analytics_daily_utc(day_utc,event,size,difficulty,count) SELECT ?2,'unique_complete',?4,?5,1 WHERE "+active+" AND NOT EXISTS(SELECT 1 FROM analytics_browser_completed WHERE browser_key=?1 AND puzzle_id=?3) ON CONFLICT(day_utc,event,size,difficulty) DO UPDATE SET count=count+1").bind(key,today,v.puzzle_id,event.size,event.difficulty));
       writes.push(db.prepare("INSERT OR IGNORE INTO analytics_browser_completed(browser_key,puzzle_id) SELECT ?1,?3 WHERE "+active).bind(key,today,v.puzzle_id));
     }
     await db.batch(writes);

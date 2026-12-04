@@ -17,8 +17,8 @@ export function validEvent(value: unknown): value is {
       ["easy", "medium", "hard"].includes(v.difficulty);
 }
 
-export function istDay(now: Date): string {
-  return new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+export function utcDay(now: Date): string {
+  return now.toISOString().slice(0, 10);
 }
 
 export async function acceptAnalytics(request: Request, db: D1Database): Promise<Response> {
@@ -51,9 +51,9 @@ export async function acceptAnalytics(request: Request, db: D1Database): Promise
     try { event = JSON.parse(body); } catch { return reply(400); }
     if (!validEvent(event)) return reply(400);
     await db.prepare(
-      "INSERT INTO analytics_daily_ist(day_ist,event,size,difficulty,count) VALUES (?1,?2,?3,?4,1) " +
-      "ON CONFLICT(day_ist,event,size,difficulty) DO UPDATE SET count=count+1"
-    ).bind(istDay(new Date()), event.event, event.size, event.difficulty).run();
+      "INSERT INTO analytics_daily_utc(day_utc,event,size,difficulty,count) VALUES (?1,?2,?3,?4,1) " +
+      "ON CONFLICT(day_utc,event,size,difficulty) DO UPDATE SET count=count+1"
+    ).bind(utcDay(new Date()), event.event, event.size, event.difficulty).run();
     return reply(204);
   } catch {
     // Never log request contents, identifiers, or personal data.
