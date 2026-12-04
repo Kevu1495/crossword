@@ -52,6 +52,18 @@ export async function consentAnalytics(request: Request,db: D1Database): Promise
       await db.prepare("INSERT OR IGNORE INTO analytics_browsers(browser_key,consent_day,expires_day,last_day,country,device,os,browser,consent_day_utc,last_day_utc,expires_at_utc) VALUES (?1,?2,?3,?2,?4,?5,?6,?7,?2,?2,?3 || ' 00:00:00')").bind(key,today,expiry,country,device,os,browser).run();
       return reply(204);
     }
+    if(v.action==="enable_saved_progress" && Object.keys(v).sort().join(",")==="action,token"){
+      const result=await db.prepare("UPDATE analytics_browsers SET saved_progress_allowed=1 WHERE browser_key=?1 AND COALESCE(expires_at_utc,datetime(expires_day,'-330 minutes'))>datetime('now')").bind(key).run();
+      return reply(result.meta.changes?204:410);
+    }
+    if(v.action==="sync_saved_progress" && Object.keys(v).sort().join(",")==="action,puzzle_ids,token"){
+      if(!Array.isArray(v.puzzle_ids)||v.puzzle_ids.length<1||v.puzzle_ids.length>15||v.puzzle_ids.some(id=>typeof id!=="string"||!/^[a-f0-9]{20}$/.test(id)))return reply(400);
+      const permission=await db.prepare("SELECT saved_progress_allowed FROM analytics_browsers WHERE browser_key=?1 AND COALESCE(expires_at_utc,datetime(expires_day,'-330 minutes'))>datetime('now')").bind(key).first<{saved_progress_allowed:number}>();
+      if(!permission)return reply(410);
+      if(permission.saved_progress_allowed!==1)return reply(403);
+      await db.prepare("INSERT OR IGNORE INTO analytics_browser_completed(browser_key,puzzle_id,source) SELECT ?1,p.id,'saved_progress' FROM puzzles p WHERE p.published=1 AND p.id IN (SELECT value FROM json_each(?2)) AND EXISTS(SELECT 1 FROM analytics_browsers b WHERE b.browser_key=?1 AND b.saved_progress_allowed=1 AND COALESCE(b.expires_at_utc,datetime(b.expires_day,'-330 minutes'))>datetime('now'))").bind(key,JSON.stringify([...new Set(v.puzzle_ids)])).run();
+      return reply(204);
+    }
     if(v.action!=="event" || Object.keys(v).sort().join(",")!=="action,difficulty,event,puzzle_id,size,token")return reply(400);
     const event={event:v.event,size:v.size,difficulty:v.difficulty};
     if(!validEvent(event)||event.event==="unique_complete")return reply(400);

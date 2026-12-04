@@ -43,7 +43,7 @@ try {
   const address = await mf.ready;
   const db = await mf.getD1Database("DB");
   // This migration has no triggers or semicolons inside string literals.
-  for (const migration of ["0001_initial.sql", "0002_analytics.sql", "0003_analytics_ist.sql", "0004_analytics_settings.sql", "0005_consent_analytics.sql", "0006_analytics_utc.sql"])
+  for (const migration of ["0001_initial.sql", "0002_analytics.sql", "0003_analytics_ist.sql", "0004_analytics_settings.sql", "0005_consent_analytics.sql", "0006_analytics_utc.sql", "0007_saved_progress.sql"])
   for (const sql of readFileSync(`worker/migrations/${migration}`, "utf8")
     .replace(/^\s*--.*$/gm, "")
     .split(";")
@@ -91,12 +91,23 @@ try {
   assert.equal((await post(registration,{"Sec-GPC":"1"})).status,403);
   assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browsers").first()).n,0);
   assert.equal((await post(registration)).status,204);
+  const savedSync={action:"sync_saved_progress",token,puzzle_ids:[puzzle.id]};
+  assert.equal((await post(savedSync)).status,403);
+  assert.equal((await post({action:"enable_saved_progress",token})).status,204);
+  assert.equal((await post(savedSync,{"Sec-GPC":"1"})).status,403);
+
   assert.equal((await post(completion)).status,204);
   assert.equal((await post(completion)).status,204);
   assert.equal((await db.prepare("SELECT SUM(count) AS n FROM analytics_daily_utc WHERE event='puzzle_complete'").first()).n,2);
   assert.equal((await db.prepare("SELECT SUM(count) AS n FROM analytics_daily_utc WHERE event='unique_complete'").first()).n,1);
   assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browser_completed").first()).n,1);
   assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browsers WHERE browser_key=?1").bind(token).first()).n,0);
+  const other=await db.prepare("SELECT id FROM puzzles WHERE published=1 AND id<>?1 LIMIT 1").bind(puzzle.id).first();
+  const imported={action:"sync_saved_progress",token,puzzle_ids:[other.id,other.id,"0".repeat(20)]};
+  assert.equal((await post(imported)).status,204);
+  assert.equal((await post(imported)).status,204);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browser_completed WHERE source='saved_progress'").first()).n,1);
+  assert.equal((await db.prepare("SELECT SUM(count) AS n FROM analytics_daily_utc WHERE event='puzzle_complete'").first()).n,2);
   assert.equal((await post({action:"withdraw",token})).status,204);
   assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browsers").first()).n,0);
   assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browser_completed").first()).n,0);

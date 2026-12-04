@@ -57,6 +57,15 @@ export default {
     if (request.method !== "GET")
       return new Response(null, { status: 405, headers: { Allow: "GET" } });
     if (url.pathname === "/api/health") return json({ status: "ok" });
+    // Solutions are already delivered to the game for local answer checking.
+    if (url.pathname === "/api/puzzles/catalog") {
+      const after=url.searchParams.get("after") ?? "";
+      if(after && !/^[a-f0-9]{20}$/.test(after))return json({error:"Invalid cursor"},400);
+      try{
+        const rows=await env.DB.prepare("SELECT id,size,json_extract(body_json,'$.solution') AS solution FROM puzzles WHERE published=1 AND id>?1 ORDER BY id LIMIT 100").bind(after).all<{id:string,size:number,solution:string}>();
+        return json({puzzles:rows.results.map(r=>({id:r.id,size:r.size,solution:JSON.parse(r.solution)})),next:rows.results.length===100?rows.results[99].id:null});
+      }catch{return json({error:"Catalog unavailable"},503);}
+    }
     if (url.pathname !== "/api/puzzles")
       return json({ error: "Not found" }, 404);
     const size = Number(url.searchParams.get("size"));
