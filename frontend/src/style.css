@@ -859,4 +859,3 @@ dialog::backdrop {
 .analytics-banner .analytics-note{font-size:.73rem;color:#546158}
 .analytics-actions button:focus-visible,.analytics-settings:focus-visible,.analytics-links button:focus-visible{outline:3px solid #455a45;outline-offset:2px}
 
-.analytics-details{font-size:.76rem;margin:4px 0;color:#435a49}.analytics-details summary{cursor:pointer;text-decoration:underline;text-underline-offset:2px}.analytics-details summary:focus-visible{outline:3px solid #455a45;outline-offset:2px}
