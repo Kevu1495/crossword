@@ -47,7 +47,7 @@ export default {
       if (url.hostname !== "crossword.kevinp.dev") return json({ enabled: false });
       try {
         const setting=await env.DB.prepare("SELECT enabled FROM analytics_settings WHERE id=1").first<{enabled:number}>();
-        return json({enabled:setting?.enabled===1});
+        return json({enabled:setting?.enabled===1,privacyBlocked:request.headers.get("Sec-GPC")==="1" || request.headers.get("DNT")==="1"});
       } catch { return json({enabled:false}); }
     }
     if (url.pathname === "/api/analytics") {
