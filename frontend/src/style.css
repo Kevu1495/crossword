@@ -844,4 +844,17 @@ dialog::backdrop {
   }
 }
 
-.analytics-preferences{margin:1rem auto;max-width:960px;padding:0 1rem;text-align:center}.analytics-settings{background:none;border:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}.analytics-banner{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);width:min(92vw,680px);max-height:65vh;overflow:auto;z-index:40;background:#fffdf7;border:1px solid #a1a99a;border-radius:14px;padding:18px;text-align:left;color:#28382b;box-shadow:0 6px 24px #0002}.analytics-banner h2{font-size:1.1rem;margin:0 0 8px}.analytics-banner p{font-size:.9rem;line-height:1.45;margin:6px 0}.analytics-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.analytics-actions button{background:#f4f5ee;color:#273b2c;border:1px solid #81947e;padding:10px 14px;border-radius:8px;font:inherit;cursor:pointer}.analytics-actions button:focus-visible,.analytics-settings:focus-visible{outline:3px solid #455a45;outline-offset:2px}
+
+.analytics-preferences{margin:1rem auto;max-width:960px;padding:0 1rem;text-align:center}
+.analytics-settings{background:none;border:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}
+.analytics-banner{position:fixed;bottom:max(8px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(calc(100% - 24px),540px);max-height:min(65dvh,420px);overflow:auto;z-index:40;box-sizing:border-box;background:#fffdf7;border:1px solid #a1a99a;border-radius:12px;padding:12px 14px;text-align:left;color:#28382b;box-shadow:0 6px 24px #0002}
+.analytics-banner h2{font-size:1rem;line-height:1.25;margin:0 0 6px}
+.analytics-banner p{font-size:.82rem;line-height:1.35;margin:5px 0}
+.analytics-banner .analytics-status{font-weight:650;color:#435a49}
+.analytics-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.analytics-actions button{background:#f4f5ee;color:#273b2c;border:1px solid #81947e;padding:9px 5px;min-height:44px;border-radius:8px;font:inherit;font-size:.83rem;cursor:pointer}
+.analytics-actions button:disabled{background:#ecece8;color:#666b65;border-color:#c5c8c2;cursor:not-allowed}
+.analytics-links{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:5px;font-size:.76rem}
+.analytics-links button{min-height:36px;background:none;border:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}
+.analytics-banner .analytics-note{font-size:.73rem;color:#546158}
+.analytics-actions button:focus-visible,.analytics-settings:focus-visible,.analytics-links button:focus-visible{outline:3px solid #455a45;outline-offset:2px}

@@ -8,11 +8,12 @@ const expiresKey = "crossword:analytics:expires:v2";
 let pageReported = false;
 export const featureEnabled = import.meta.env.VITE_USE_API === "true" && import.meta.env.VITE_ANALYTICS_ENABLED === "true";
 let serverAvailable = false;
+let serverPrivacyBlocked = false;
 let availabilityCheck: Promise<boolean> | undefined;
 export function initializeAnalytics(): Promise<boolean> {
   if(!featureEnabled)return Promise.resolve(false);
   if(!availabilityCheck)availabilityCheck=fetch("/api/analytics/status",{credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"}).then(async r=>{
-    if(r.ok){const data:unknown=await r.json();serverAvailable=!!data&&typeof data==="object"&&"enabled" in data&&data.enabled===true;}
+    if(r.ok){const data:unknown=await r.json();serverAvailable=!!data&&typeof data==="object"&&"enabled" in data&&data.enabled===true;serverPrivacyBlocked=!!data&&typeof data==="object"&&"privacyBlocked" in data&&data.privacyBlocked===true;}
     if(serverAvailable)reportPage();return serverAvailable;
   }).catch(()=>false);
   return availabilityCheck;
@@ -20,7 +21,7 @@ export function initializeAnalytics(): Promise<boolean> {
 export type Preference = "ask"|"accepted"|"rejected"|"pending-delete";
 export function privacySignal(): boolean {
   const n=navigator as Navigator & {globalPrivacyControl?:boolean};
-  return n.globalPrivacyControl===true || n.doNotTrack==="1";
+  return serverPrivacyBlocked || n.globalPrivacyControl===true || n.doNotTrack==="1" || n.doNotTrack==="yes";
 }
 export function preference(): Preference {
   try {

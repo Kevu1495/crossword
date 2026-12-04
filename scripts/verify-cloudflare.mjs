@@ -139,8 +139,10 @@ try {
   assert.deepEqual(errors, []);
   if (process.env.VITE_ANALYTICS_ENABLED === "true") {
     await db.prepare("UPDATE analytics_settings SET enabled=1 WHERE id=1").run();
-    const preparePage=async()=>{
-      const ctx=await browser.newContext();
+    const preparePage=async(signal="none")=>{
+      const ctx=await browser.newContext({viewport:{width:390,height:844}});
+      if(signal==="DNT")await ctx.addInitScript(()=>Object.defineProperty(navigator,"doNotTrack",{get:()=>"1"}));
+      if(signal==="GPC")await ctx.addInitScript(()=>Object.defineProperty(navigator,"globalPrivacyControl",{get:()=>true}));
       const p=await ctx.newPage();
       const posts=[];
       // Preserve the production hostname guard; only the isolated test adapts localhost.
@@ -169,6 +171,15 @@ try {
     assert.equal(await rejected.p.getByRole("button",{name:"Accept analytics",exact:true}).count(),0);
     assert.equal(rejected.posts.length,0);
     await rejected.ctx.close();
+    for(const signal of ["DNT","GPC"]){
+      const protectedPage=await preparePage(signal);
+      assert.equal(await protectedPage.p.getByRole("button",{name:"Accept analytics",exact:true}).isDisabled(),true);
+      assert.equal(await protectedPage.p.getByText("Your browser sends a Do Not Track or Global Privacy Control signal.",{exact:false}).isVisible(),true);
+      await protectedPage.p.getByRole("button",{name:"Continue playing",exact:true}).click();
+      assert.equal(protectedPage.posts.length,0);
+      assert.equal(await protectedPage.p.evaluate(()=>localStorage.getItem("crossword:analytics:token:v2")),null);
+      await protectedPage.ctx.close();
+    }
     const accepted=await preparePage();
     const second=await preparePage();
     for(const entry of [accepted,second]){
