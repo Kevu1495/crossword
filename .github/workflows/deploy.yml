@@ -31,6 +31,8 @@ jobs:
       - run: npm test
       - run: npm run lint
       - run: npm run build:cloudflare
+        env:
+          VITE_ANALYTICS_ENABLED: "true"
       - name: Require configured deployment resources
         run: |
           test -n "$CLOUDFLARE_ACCOUNT_ID"

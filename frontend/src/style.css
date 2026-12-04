@@ -843,3 +843,5 @@ dialog::backdrop {
     scroll-behavior: auto !important;
   }
 }
+
+.analytics-preferences{margin:1rem auto;max-width:960px;padding:0 1rem;text-align:center}.analytics-settings{background:none;border:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}.analytics-banner{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);width:min(92vw,680px);max-height:65vh;overflow:auto;z-index:40;background:#fffdf7;border:1px solid #a1a99a;border-radius:14px;padding:18px;text-align:left;color:#28382b;box-shadow:0 6px 24px #0002}.analytics-banner h2{font-size:1.1rem;margin:0 0 8px}.analytics-banner p{font-size:.9rem;line-height:1.45;margin:6px 0}.analytics-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.analytics-actions button{background:#f4f5ee;color:#273b2c;border:1px solid #81947e;padding:10px 14px;border-radius:8px;font:inherit;cursor:pointer}.analytics-actions button:focus-visible,.analytics-settings:focus-visible{outline:3px solid #455a45;outline-offset:2px}

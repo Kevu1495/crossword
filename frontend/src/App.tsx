@@ -12,6 +12,7 @@ import {
 import type { Difficulty, Entry, Progress, Puzzle } from "./puzzle";
 import puzzleData from "./puzzles.json";
 import { report, reportPage, recordCompletion, ActiveTime } from "./analytics";
+import AnalyticsConsent from "./AnalyticsConsent";
 const pool = puzzleData as Puzzle[];
 const empty: Progress = { letters: {}, revealed: [] };
 const completionMessages = [
@@ -721,6 +722,7 @@ export default function App() {
           <Flower small />
         </footer>
       </main>
+      <AnalyticsConsent />
       <dialog
         ref={modal}
         onCancel={closeModal}

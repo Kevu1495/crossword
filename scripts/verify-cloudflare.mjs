@@ -43,8 +43,9 @@ try {
   const address = await mf.ready;
   const db = await mf.getD1Database("DB");
   // This migration has no triggers or semicolons inside string literals.
-  for (const migration of ["0001_initial.sql", "0002_analytics.sql", "0003_analytics_ist.sql", "0004_analytics_settings.sql"])
+  for (const migration of ["0001_initial.sql", "0002_analytics.sql", "0003_analytics_ist.sql", "0004_analytics_settings.sql", "0005_consent_analytics.sql"])
   for (const sql of readFileSync(`worker/migrations/${migration}`, "utf8")
+    .replace(/^\s*--.*$/gm, "")
     .split(";")
     .map((s) => s.trim())
     .filter(Boolean))
@@ -74,17 +75,34 @@ try {
         .first();
       if (count.n > 1) assert.notEqual(next.id, puzzle.id);
     }
-  const endpoint = new URL("api/analytics", address);
-  const post = () => mf.dispatchFetch(endpoint.toString(), {
-    method: "POST", headers: { Origin: endpoint.origin, "Content-Type": "application/json" },
-    body: JSON.stringify({ event: "puzzle_complete", size: 7, difficulty: "easy" }),
+  const endpoint = new URL("https://crossword.kevinp.dev/api/analytics");
+  const token = "a".repeat(64);
+  const post = (payload, extra = {}) => mf.dispatchFetch(endpoint.toString(), {
+    method: "POST", headers: { Origin: endpoint.origin, "Content-Type": "application/json", ...extra },
+    body: JSON.stringify(payload),
   });
-  assert.equal((await post()).status, 503);
+  const registration = {action:"register",token};
+  const puzzle = await db.prepare("SELECT id FROM puzzles WHERE published=1 AND size=7 AND difficulty='easy' LIMIT 1").first();
+  assert.ok(puzzle.id);
+  const completion={action:"event",token,event:"puzzle_complete",size:7,difficulty:"easy",puzzle_id:puzzle.id};
+  assert.equal((await post(registration)).status, 503);
   await db.prepare("INSERT INTO analytics_settings(id,enabled) VALUES(1,1)").run();
-  assert.equal((await post()).status, 204);
-  assert.equal((await post()).status, 204);
-  const aggregate = await db.prepare("SELECT SUM(count) AS n FROM analytics_daily_ist WHERE event='puzzle_complete'").first();
-  assert.equal(aggregate.n, 2);
+  assert.equal((await post(completion)).status, 410);
+  assert.equal((await post(registration,{"Sec-GPC":"1"})).status,403);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browsers").first()).n,0);
+  assert.equal((await post(registration)).status,204);
+  assert.equal((await post(completion)).status,204);
+  assert.equal((await post(completion)).status,204);
+  assert.equal((await db.prepare("SELECT SUM(count) AS n FROM analytics_daily_ist WHERE event='puzzle_complete'").first()).n,2);
+  assert.equal((await db.prepare("SELECT SUM(count) AS n FROM analytics_daily_ist WHERE event='unique_complete'").first()).n,1);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browser_completed").first()).n,1);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browsers WHERE browser_key=?1").bind(token).first()).n,0);
+  assert.equal((await post({action:"withdraw",token})).status,204);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browsers").first()).n,0);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browser_completed").first()).n,0);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browser_daily").first()).n,0);
+  assert.equal((await post(completion)).status,410);
+  await db.prepare("UPDATE analytics_settings SET enabled=0 WHERE id=1").run();
   browser = await chromium.launch({
     executablePath: process.env.PLAYWRIGHT_CHROME_PATH,
     args: ["--no-sandbox"],
@@ -119,6 +137,61 @@ try {
   assert.ok(requests.length >= 9);
   assert.ok(requests.every((status) => status === 200));
   assert.deepEqual(errors, []);
+  if (process.env.VITE_ANALYTICS_ENABLED === "true") {
+    await db.prepare("UPDATE analytics_settings SET enabled=1 WHERE id=1").run();
+    const preparePage=async()=>{
+      const ctx=await browser.newContext();
+      const p=await ctx.newPage();
+      const posts=[];
+      // Preserve the production hostname guard; only the isolated test adapts localhost.
+      await p.route("**/api/analytics**",async route=>{
+        const req=route.request(), u=new URL(req.url());
+        const body=req.postData();
+        if(req.method()==="POST")posts.push(JSON.parse(body));
+        const res=await mf.dispatchFetch("https://crossword.kevinp.dev"+u.pathname,{
+          method:req.method(),headers:{Origin:"https://crossword.kevinp.dev","Content-Type":"application/json"},
+          ...(body?{body}:{}),
+        });
+        await route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:await res.text()});
+      });
+      await p.goto(address.toString());
+      await p.getByRole("button",{name:"Reject optional",exact:true}).waitFor();
+      assert.equal(posts.length,0);
+      assert.equal(await p.evaluate(()=>localStorage.getItem("crossword:analytics:token:v2")),null);
+      return {ctx,p,posts};
+    };
+    const rejected=await preparePage();
+    await rejected.p.getByRole("button",{name:"Reject optional",exact:true}).click();
+    await rejected.p.getByRole("button",{name:"Privacy settings",exact:true}).waitFor();
+    assert.equal(rejected.posts.length,0);
+    await rejected.p.reload();
+    await rejected.p.getByRole("button",{name:"Privacy settings",exact:true}).waitFor();
+    assert.equal(await rejected.p.getByRole("button",{name:"Accept analytics",exact:true}).count(),0);
+    assert.equal(rejected.posts.length,0);
+    await rejected.ctx.close();
+    const accepted=await preparePage();
+    const second=await preparePage();
+    for(const entry of [accepted,second]){
+      await entry.p.getByRole("button",{name:"Accept analytics",exact:true}).click();
+      await entry.p.getByRole("button",{name:"Privacy settings",exact:true}).waitFor();
+      assert.equal(await entry.p.evaluate(()=>localStorage.getItem("crossword:analytics:consent:v2")),"accepted");
+      assert.ok(entry.posts.some(x=>x.action==="register"));
+    }
+    assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browsers").first()).n,2);
+    const keys=await Promise.all([accepted,second].map(x=>x.p.evaluate(()=>localStorage.getItem("crossword:analytics:token:v2"))));
+    assert.notEqual(keys[0],keys[1]);
+    for(const entry of [accepted,second]){
+      await entry.p.getByRole("button",{name:"Privacy settings",exact:true}).click();
+      await entry.p.getByRole("button",{name:"Withdraw & delete",exact:true}).click();
+      await entry.p.getByRole("button",{name:"Privacy settings",exact:true}).waitFor();
+      assert.equal(await entry.p.evaluate(()=>localStorage.getItem("crossword:analytics:token:v2")),null);
+      await entry.ctx.close();
+    }
+    assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browsers").first()).n,0);
+    assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browser_daily").first()).n,0);
+    await db.prepare("UPDATE analytics_settings SET enabled=0 WHERE id=1").run();
+    console.log("Verified consent banner, rejection persistence, independent browsers and withdrawal.");
+  }
   console.log(
     "Verified all nine modes through browser → bundled Worker → local D1 → response, including unseen selection.",
   );
