@@ -1,4 +1,4 @@
--- Additive: consented browser progress; no IP addresses or raw user agents.
+-- Additive: consented browser progress. No IP addresses or raw user agents.
 CREATE TABLE IF NOT EXISTS analytics_browsers (
   browser_key TEXT PRIMARY KEY CHECK(length(browser_key)=64),
   consent_day TEXT NOT NULL,

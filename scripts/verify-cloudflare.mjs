@@ -45,6 +45,7 @@ try {
   // This migration has no triggers or semicolons inside string literals.
   for (const migration of ["0001_initial.sql", "0002_analytics.sql", "0003_analytics_ist.sql", "0004_analytics_settings.sql", "0005_consent_analytics.sql"])
   for (const sql of readFileSync(`worker/migrations/${migration}`, "utf8")
+    .replace(/^\s*--.*$/gm, "")
     .split(";")
     .map((s) => s.trim())
     .filter(Boolean))
