@@ -198,6 +198,16 @@ try {
     }
     const accepted=await preparePage();
     const second=await preparePage();
+    const oldGrid=JSON.parse((await db.prepare("SELECT body_json FROM puzzles WHERE id=?1").bind(puzzle.id).first()).body_json);
+    const partialGrid=JSON.parse((await db.prepare("SELECT body_json FROM puzzles WHERE id=?1").bind(other.id).first()).body_json);
+    await accepted.p.evaluate(({oldGrid,partialGrid})=>{
+      const letters={};
+      oldGrid.solution.forEach((row,r)=>Array.from(row).forEach((ch,c)=>{if(ch!=="#")letters[r+","+c]=ch;}));
+      localStorage.setItem("crossword:v1:"+oldGrid.id,JSON.stringify({letters,revealed:[]}));
+      localStorage.setItem("crossword:v1:"+partialGrid.id,JSON.stringify({letters:{},revealed:[]}));
+    },{oldGrid,partialGrid});
+    assert.equal(accepted.posts.length,0);
+
     for(const entry of [accepted,second]){
       await entry.p.getByRole("button",{name:"Accept analytics",exact:true}).click();
       await entry.p.getByRole("button",{name:"Privacy settings",exact:true}).waitFor();
@@ -207,6 +217,26 @@ try {
     assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browsers").first()).n,2);
     const keys=await Promise.all([accepted,second].map(x=>x.p.evaluate(()=>localStorage.getItem("crossword:analytics:token:v2"))));
     assert.notEqual(keys[0],keys[1]);
+    await accepted.p.waitForFunction(()=>JSON.parse(localStorage.getItem("crossword:completed:v1")||"[]").length>0);
+    for(let attempt=0;attempt<40;attempt++){
+      if((await db.prepare("SELECT count(*) AS n FROM analytics_browser_completed WHERE source='saved_progress'").first()).n===1)break;
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browser_completed WHERE source='saved_progress' AND puzzle_id=?1").bind(oldGrid.id).first()).n,1);
+    assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browser_completed WHERE puzzle_id=?1").bind(partialGrid.id).first()).n,0);
+    assert.ok(accepted.posts.some(x=>x.action==="sync_saved_progress"&&x.puzzle_ids.includes(oldGrid.id)));
+    assert.ok(accepted.posts.filter(x=>x.action==="sync_saved_progress").every(x=>Object.keys(x).sort().join(",")==="action,puzzle_ids,token"));
+    // Earlier opt-in must not silently expand its scope.
+    await second.p.evaluate(()=>localStorage.removeItem("crossword:analytics:saved-progress:v1"));
+    await second.p.reload();
+    await second.p.getByRole("button",{name:"Accept analytics",exact:true}).waitFor();
+    const before=second.posts.filter(x=>x.action==="enable_saved_progress").length;
+    await second.p.getByRole("button",{name:"Accept analytics",exact:true}).click();
+    await second.p.getByRole("button",{name:"Privacy settings",exact:true}).waitFor();
+    assert.equal(await second.p.evaluate(()=>localStorage.getItem("crossword:analytics:token:v2")),keys[1]);
+    assert.equal(second.posts.filter(x=>x.action==="enable_saved_progress").length,before+1);
+    console.log("Verified local saved progress import, incomplete puzzle exclusion, and renewed consent with unchanged browser credential.");
+
     for(const entry of [accepted,second]){
       await entry.p.getByRole("button",{name:"Privacy settings",exact:true}).click();
       await entry.p.getByRole("button",{name:"Withdraw & delete",exact:true}).click();
