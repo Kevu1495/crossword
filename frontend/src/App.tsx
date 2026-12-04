@@ -80,7 +80,7 @@ export default function App() {
       ? key(puzzle.entries[0].row, puzzle.entries[0].col)
       : "0,0",
   );
-  const [message, setMessage] = useState("A little curiosity is all you need.");
+  const [message, setMessage] = useState("A little curiosity is all v need.");
   const [wrong, setWrong] = useState<string[]>([]);
   const [help, setHelp] = useState(false);
   const [completionMessage, setCompletionMessage] = useState(
