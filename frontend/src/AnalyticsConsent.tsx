@@ -42,7 +42,7 @@ export default function AnalyticsConsent(){
   }
   const status=blocked?"Off — browser privacy preference":choice==="accepted"?(history?"On — accepted":"On — saved progress not yet shared"):choice==="pending-delete"?"Off — deletion pending":choice==="rejected"?"Off — rejected":"Off — awaiting your choice";
   return <aside className="analytics-preferences" aria-label="Privacy preferences">
-    {open?<section className="analytics-banner" aria-labelledby="analytics-heading">
+    {open&&<section className="analytics-banner" aria-labelledby="analytics-heading">
       <h2 id="analytics-heading">Optional puzzle analytics</h2>
       <p>Share this browser’s saved and future puzzle completions and other usage stats so I know when crosswords are solved and can create new ones.</p>
       <p className="analytics-status" role="status">{status}</p>
@@ -68,6 +68,7 @@ export default function AnalyticsConsent(){
       </div>
       <div className="analytics-links"><button onClick={()=>setOpen(false)} disabled={busy}>Continue playing</button></div>
       <p className="analytics-note">Either choice lets you play normally. Change your preference anytime.</p>
-    </section>:<button className="analytics-settings" onClick={()=>{setBlocked(privacySignal());setChoice(preference());setOpen(true);}}>Privacy settings</button>}
+    </section>}
+    {!open&&<button className="analytics-settings" onClick={()=>{setBlocked(privacySignal());setChoice(preference());setOpen(true);}}>Privacy settings</button>}
   </aside>;
 }

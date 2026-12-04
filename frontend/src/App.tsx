@@ -720,10 +720,12 @@ export default function App() {
             </p>
           </details>
           <Flower small />
-          <a href="https://privacy.kevinp.dev/crossword" target="_blank" rel="noreferrer">Privacy policy</a>
+          <nav className="footer-privacy" aria-label="Privacy">
+            <a href="https://privacy.kevinp.dev/crossword" target="_blank" rel="noreferrer">Privacy policy</a>
+            <AnalyticsConsent />
+          </nav>
         </footer>
       </main>
-      <AnalyticsConsent />
       <dialog
         ref={modal}
         onCancel={closeModal}
