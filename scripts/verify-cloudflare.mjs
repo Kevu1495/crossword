@@ -137,6 +137,61 @@ try {
   assert.ok(requests.length >= 9);
   assert.ok(requests.every((status) => status === 200));
   assert.deepEqual(errors, []);
+  if (process.env.VITE_ANALYTICS_ENABLED === "true") {
+    await db.prepare("UPDATE analytics_settings SET enabled=1 WHERE id=1").run();
+    const preparePage=async()=>{
+      const ctx=await browser.newContext();
+      const p=await ctx.newPage();
+      const posts=[];
+      // Preserve the production hostname guard; only the isolated test adapts localhost.
+      await p.route("**/api/analytics**",async route=>{
+        const req=route.request(), u=new URL(req.url());
+        const body=req.postData();
+        if(req.method()==="POST")posts.push(JSON.parse(body));
+        const res=await mf.dispatchFetch("https://crossword.kevinp.dev"+u.pathname,{
+          method:req.method(),headers:{Origin:"https://crossword.kevinp.dev","Content-Type":"application/json"},
+          ...(body?{body}:{}),
+        });
+        await route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:await res.text()});
+      });
+      await p.goto(address.toString());
+      await p.getByRole("button",{name:"Reject optional",exact:true}).waitFor();
+      assert.equal(posts.length,0);
+      assert.equal(await p.evaluate(()=>localStorage.getItem("crossword:analytics:token:v2")),null);
+      return {ctx,p,posts};
+    };
+    const rejected=await preparePage();
+    await rejected.p.getByRole("button",{name:"Reject optional",exact:true}).click();
+    await rejected.p.getByRole("button",{name:"Privacy settings",exact:true}).waitFor();
+    assert.equal(rejected.posts.length,0);
+    await rejected.p.reload();
+    await rejected.p.getByRole("button",{name:"Privacy settings",exact:true}).waitFor();
+    assert.equal(await rejected.p.getByRole("button",{name:"Accept analytics",exact:true}).count(),0);
+    assert.equal(rejected.posts.length,0);
+    await rejected.ctx.close();
+    const accepted=await preparePage();
+    const second=await preparePage();
+    for(const entry of [accepted,second]){
+      await entry.p.getByRole("button",{name:"Accept analytics",exact:true}).click();
+      await entry.p.getByRole("button",{name:"Privacy settings",exact:true}).waitFor();
+      assert.equal(await entry.p.evaluate(()=>localStorage.getItem("crossword:analytics:consent:v2")),"accepted");
+      assert.ok(entry.posts.some(x=>x.action==="register"));
+    }
+    assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browsers").first()).n,2);
+    const keys=await Promise.all([accepted,second].map(x=>x.p.evaluate(()=>localStorage.getItem("crossword:analytics:token:v2"))));
+    assert.notEqual(keys[0],keys[1]);
+    for(const entry of [accepted,second]){
+      await entry.p.getByRole("button",{name:"Privacy settings",exact:true}).click();
+      await entry.p.getByRole("button",{name:"Withdraw & delete",exact:true}).click();
+      await entry.p.getByRole("button",{name:"Privacy settings",exact:true}).waitFor();
+      assert.equal(await entry.p.evaluate(()=>localStorage.getItem("crossword:analytics:token:v2")),null);
+      await entry.ctx.close();
+    }
+    assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browsers").first()).n,0);
+    assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browser_daily").first()).n,0);
+    await db.prepare("UPDATE analytics_settings SET enabled=0 WHERE id=1").run();
+    console.log("Verified consent banner, rejection persistence, independent browsers and withdrawal.");
+  }
   console.log(
     "Verified all nine modes through browser → bundled Worker → local D1 → response, including unseen selection.",
   );

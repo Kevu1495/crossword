@@ -1,16 +1,24 @@
 import {useEffect,useState} from "react";
-import {acceptPreference,withdrawPreference,preference,privacySignal,featureEnabled} from "./analytics";
+import {acceptPreference,withdrawPreference,preference,privacySignal,featureEnabled,initializeAnalytics} from "./analytics";
 export default function AnalyticsConsent(){
   const [choice,setChoice]=useState(preference);
-  const [open,setOpen]=useState(()=>featureEnabled && preference()==="ask" && !privacySignal());
+  const [available,setAvailable]=useState(false);
+  const [open,setOpen]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
+  useEffect(()=>{
+    let mounted=true;
+    void initializeAnalytics().then(enabled=>{if(mounted){setAvailable(enabled);if(enabled&&preference()==="ask"&&!privacySignal())setOpen(true);}});
+    const sync=()=>{setChoice(preference());};
+    window.addEventListener("storage",sync);
+    return ()=>{mounted=false;window.removeEventListener("storage",sync);};
+  },[]);
   useEffect(()=>{
     if(preference()==="pending-delete" || (privacySignal()&&preference()==="accepted")){
       void withdrawPreference().then(ok=>{setChoice(preference());if(!ok){setOpen(true);setError("Deletion could not be confirmed. Please retry.");}});
     }
   },[]);
-  if(!featureEnabled && choice!=="accepted" && choice!=="pending-delete")return null;
+  if(!available && choice!=="accepted" && choice!=="pending-delete")return null;
   async function change(accept:boolean){
     setBusy(true);setError("");
     const ok=accept?await acceptPreference():await withdrawPreference();
@@ -25,7 +33,7 @@ export default function AnalyticsConsent(){
       {error&&<p role="alert">{error}</p>}
       <div className="analytics-actions">
         <button disabled={busy} onClick={()=>void change(false)}>{choice==="accepted"||choice==="pending-delete"?"Withdraw & delete":"Reject optional"}</button>
-        {featureEnabled && !privacySignal() && choice!=="pending-delete" && <button disabled={busy} onClick={()=>void change(true)}>Accept analytics</button>}
+        {featureEnabled && available && !privacySignal() && choice!=="pending-delete" && <button disabled={busy} onClick={()=>void change(true)}>Accept analytics</button>}
         {choice==="accepted"&&<button disabled={busy} onClick={()=>setOpen(false)}>Close</button>}
       </div>
     </section>:<button className="analytics-settings" onClick={()=>setOpen(true)}>Privacy settings</button>}

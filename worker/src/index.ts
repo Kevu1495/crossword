@@ -42,6 +42,14 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    if (url.pathname === "/api/analytics/status") {
+      if (request.method !== "GET") return new Response(null, { status: 405 });
+      if (url.hostname !== "crossword.kevinp.dev") return json({ enabled: false });
+      try {
+        const setting=await env.DB.prepare("SELECT enabled FROM analytics_settings WHERE id=1").first<{enabled:number}>();
+        return json({enabled:setting?.enabled===1});
+      } catch { return json({enabled:false}); }
+    }
     if (url.pathname === "/api/analytics") {
       if (request.method !== "POST") return new Response(null, { status: 405 });
       return consentAnalytics(request, env.DB);

@@ -7,6 +7,16 @@ const tokenKey = "crossword:analytics:token:v2";
 const expiresKey = "crossword:analytics:expires:v2";
 let pageReported = false;
 export const featureEnabled = import.meta.env.VITE_USE_API === "true" && import.meta.env.VITE_ANALYTICS_ENABLED === "true";
+let serverAvailable = false;
+let availabilityCheck: Promise<boolean> | undefined;
+export function initializeAnalytics(): Promise<boolean> {
+  if(!featureEnabled)return Promise.resolve(false);
+  if(!availabilityCheck)availabilityCheck=fetch("/api/analytics/status",{credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"}).then(async r=>{
+    if(r.ok){const data:unknown=await r.json();serverAvailable=!!data&&typeof data==="object"&&"enabled" in data&&data.enabled===true;}
+    if(serverAvailable)reportPage();return serverAvailable;
+  }).catch(()=>false);
+  return availabilityCheck;
+}
 export type Preference = "ask"|"accepted"|"rejected"|"pending-delete";
 export function privacySignal(): boolean {
   const n=navigator as Navigator & {globalPrivacyControl?:boolean};
@@ -24,10 +34,10 @@ function post(payload: object) {
   return fetch("/api/analytics",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),credentials:"omit",referrerPolicy:"no-referrer",keepalive:true});
 }
 export function analyticsEnabled(): boolean {
-  return featureEnabled && !privacySignal() && preference()==="accepted";
+  return featureEnabled && serverAvailable && !privacySignal() && preference()==="accepted";
 }
 export async function acceptPreference(): Promise<boolean> {
-  if(!featureEnabled||privacySignal())return false;
+  if(!featureEnabled||!serverAvailable||privacySignal())return false;
   try {
     if(localStorage.getItem(tokenKey) && !await withdrawPreference())return false;
     const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");

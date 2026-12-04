@@ -26,4 +26,8 @@ jobs:
       - run: google-chrome --version
       - run: npm run test:e2e
       - run: npm run build:cloudflare
+        env:
+          VITE_ANALYTICS_ENABLED: "true"
       - run: npm run test:cloudflare
+        env:
+          VITE_ANALYTICS_ENABLED: "true"
