@@ -11,7 +11,7 @@ import {
 } from "./puzzle";
 import type { Difficulty, Entry, Progress, Puzzle } from "./puzzle";
 import puzzleData from "./puzzles.json";
-import { analyticsEnabled, setAnalyticsEnabled, report, reportPage, recordCompletion, localCompletionCount } from "./analytics";
+import { report, reportPage, recordCompletion, ActiveTime } from "./analytics";
 const pool = puzzleData as Puzzle[];
 const empty: Progress = { letters: {}, revealed: [] };
 const completionMessages = [
@@ -89,9 +89,9 @@ export default function App() {
     "new" | "restart" | "reveal" | "complete" | null
   >(null);
   const [loading, setLoading] = useState(false);
-  const [shareMetrics, setShareMetrics] = useState(analyticsEnabled);
-  const [localCompleted, setLocalCompleted] = useState(localCompletionCount);
   const started = useRef(false);
+  const activeTime = useRef(new ActiveTime());
+  const resumed = useRef(false);
   const [storageAvailable, setStorageAvailable] = useState(true);
   const [seen, setSeen] = useState<string[]>(() => {
     const saved = stored<unknown>("crossword:seen", []);
@@ -119,7 +119,24 @@ export default function App() {
         }),
       )
     : [];
-  useEffect(() => { reportPage(); }, []);
+  useEffect(() => {
+    reportPage();
+    const pause = () => activeTime.current.pause();
+    document.addEventListener("visibilitychange", pause);
+    window.addEventListener("blur", pause);
+    return () => {
+      document.removeEventListener("visibilitychange", pause);
+      window.removeEventListener("blur", pause);
+    };
+  }, []);
+  useEffect(() => {
+    if (!resumed.current && puzzle && !complete && Object.keys(progress.letters).length > 0) {
+      resumed.current = true;
+      started.current = true;
+      report("resume", puzzle);
+    }
+  // Only inspect saved progress when mounting, not after every letter.
+  }, []);
   useEffect(() => {
     if (!puzzle) return;
     try {
@@ -139,7 +156,8 @@ export default function App() {
     const previous = previousCompletion.current;
     if (previous.id === puzzle?.id && !previous.complete && complete) {
       recordCompletion(puzzle);
-      setLocalCompleted(localCompletionCount());
+      report(activeTime.current.band(), puzzle);
+      activeTime.current.pause();
       setCompletionMessage((previousMessage) => {
         const choices = completionMessages.filter(
           (message) => message !== previousMessage,
@@ -182,6 +200,7 @@ export default function App() {
     focusCell(key(row, col));
   }
   function update(k: string, value: string) {
+    activeTime.current.touch();
     if (value && !started.current) { started.current = true; report("puzzle_start", puzzle); }
     setProgress((previous) => {
       const letters = { ...previous.letters };
@@ -306,11 +325,15 @@ export default function App() {
         );
         return;
       }
-      started.current = false;
+      if (started.current && !complete) report("switch_unfinished", puzzle);
+      activeTime.current.reset();
+      const nextProgress = readProgress(next);
+      started.current = !isComplete(next, nextProgress.letters) && Object.keys(nextProgress.letters).length > 0;
+      if (started.current) report("resume", next);
       setPuzzle(next);
       setSize(nextSize);
       setDifficulty(nextDifficulty);
-      setProgress(readProgress(next));
+      setProgress(nextProgress);
       setActiveIndex(0);
       setSelected(key(next.entries[0].row, next.entries[0].col));
       setWrong([]);
@@ -321,6 +344,7 @@ export default function App() {
           : "A fresh little puzzle. Make yourself comfortable.",
       );
     } catch {
+      if (request === requestNumber.current) report("load_failed", { size: nextSize, difficulty: nextDifficulty });
       if (request === requestNumber.current)
         setMessage(
           "The puzzle couldn’t load. Your current puzzle is safe; please try again.",
@@ -330,6 +354,8 @@ export default function App() {
     }
   }
   function checkWord() {
+    activeTime.current.touch();
+    report("word_check", puzzle);
     const mistakes = cells(active)
       .filter((c) => {
         const k = key(c.row, c.col);
@@ -353,7 +379,8 @@ export default function App() {
   }
   function reveal(word = false) {
     if (!started.current) { started.current = true; report("puzzle_start", puzzle); }
-    report("reveal", puzzle);
+    activeTime.current.touch();
+    report(word ? "reveal_word" : "reveal_letter", puzzle);
     const targets = word
       ? cells(active)
       : cells(active).filter((c) => key(c.row, c.col) === selected);
@@ -691,15 +718,6 @@ export default function App() {
               browser.
             </p>
           </details>
-          <details>
-            <summary>Privacy &amp; puzzle statistics</summary>
-            <p>Completed distinct puzzles recorded in this browser since statistics were introduced: {localCompleted}.</p>
-            <p>Optional anonymous daily counts help us add more puzzles. We do not send player or device identifiers, IP addresses, individual puzzle IDs, or your answers in analytics events. Your saved puzzles stay on this browser.</p>
-            <label><input type="checkbox" checked={shareMetrics} onChange={(e) => {
-              setAnalyticsEnabled(e.target.checked);
-              setShareMetrics(analyticsEnabled());
-            }} /> Share aggregate gameplay statistics</label>
-          </details>
           <Flower small />
         </footer>
       </main>
@@ -780,6 +798,7 @@ export default function App() {
                     if (dialog === "restart") {
                       report("restart", puzzle);
                       started.current = false;
+                      activeTime.current.reset();
                       setProgress(empty);
                       setWrong([]);
                       setDialog(null);

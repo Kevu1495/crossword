@@ -1,7 +1,4 @@
-const events = new Set([
-  "page_view", "puzzle_start", "puzzle_request", "puzzle_complete",
-  "unique_complete", "reveal", "restart", "repeat_served",
-]);
+const events = new Set(["page_view","puzzle_start","puzzle_request","puzzle_complete","unique_complete","reveal","restart","repeat_served","resume","switch_unfinished","reveal_letter","reveal_word","word_check","load_failed","solve_active_under_5m","solve_active_5_15m","solve_active_over_15m"]);
 
 const reply = (status: number) =>
   new Response(null, { status, headers: { "Cache-Control": "no-store" } });
@@ -18,6 +15,10 @@ export function validEvent(value: unknown): value is {
     : typeof v.size === "number" && [7, 11, 15].includes(v.size) &&
       typeof v.difficulty === "string" &&
       ["easy", "medium", "hard"].includes(v.difficulty);
+}
+
+export function istDay(now: Date): string {
+  return new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10);
 }
 
 export async function acceptAnalytics(request: Request, db: D1Database): Promise<Response> {
@@ -50,9 +51,9 @@ export async function acceptAnalytics(request: Request, db: D1Database): Promise
     try { event = JSON.parse(body); } catch { return reply(400); }
     if (!validEvent(event)) return reply(400);
     await db.prepare(
-      "INSERT INTO analytics_daily(day_utc,event,size,difficulty,count) VALUES (?1,?2,?3,?4,1) " +
-      "ON CONFLICT(day_utc,event,size,difficulty) DO UPDATE SET count=count+1"
-    ).bind(new Date().toISOString().slice(0, 10), event.event, event.size, event.difficulty).run();
+      "INSERT INTO analytics_daily_ist(day_ist,event,size,difficulty,count) VALUES (?1,?2,?3,?4,1) " +
+      "ON CONFLICT(day_ist,event,size,difficulty) DO UPDATE SET count=count+1"
+    ).bind(istDay(new Date()), event.event, event.size, event.difficulty).run();
     return reply(204);
   } catch {
     // Never log request contents, identifiers, or personal data.

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { acceptAnalytics, validEvent } from "./analytics";
+import { acceptAnalytics, validEvent, istDay } from "./analytics";
 const valid = { event: "puzzle_complete", size: 7, difficulty: "easy" };
 function request(body: unknown, origin = "https://example.test") {
   return new Request("https://example.test/api/analytics", {
@@ -8,6 +8,10 @@ function request(body: unknown, origin = "https://example.test") {
   });
 }
 describe("aggregate analytics", () => {
+  it("uses IST calendar boundaries", () => {
+    expect(istDay(new Date("2026-12-03T18:29:59Z"))).toBe("2026-12-03");
+    expect(istDay(new Date("2026-12-03T18:30:00Z"))).toBe("2026-12-04");
+  });
   it("accepts only fixed, bounded event fields", () => {
     expect(validEvent(valid)).toBe(true);
     expect(validEvent({ ...valid, playerId: "private" })).toBe(false);
@@ -15,7 +19,7 @@ describe("aggregate analytics", () => {
     expect(validEvent({ ...valid, event: "unknown" })).toBe(false);
     expect(validEvent({ event: "page_view", size: 0, difficulty: "none" })).toBe(true);
   });
-  it("writes only aggregate UTC-day and mode counters", async () => {
+  it("writes only aggregate IST-day and mode counters", async () => {
     const run = vi.fn(async () => ({}));
     const bind = vi.fn((..._args: unknown[]) => ({ run }));
     const prepare = vi.fn((_sql: string) => ({ bind }));

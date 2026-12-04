@@ -43,7 +43,8 @@ try {
   const address = await mf.ready;
   const db = await mf.getD1Database("DB");
   // This migration has no triggers or semicolons inside string literals.
-  for (const sql of readFileSync("worker/migrations/0001_initial.sql", "utf8")
+  for (const migration of ["0001_initial.sql", "0002_analytics.sql", "0003_analytics_ist.sql"])
+  for (const sql of readFileSync(`worker/migrations/${migration}`, "utf8")
     .split(";")
     .map((s) => s.trim())
     .filter(Boolean))
@@ -73,6 +74,15 @@ try {
         .first();
       if (count.n > 1) assert.notEqual(next.id, puzzle.id);
     }
+  const endpoint = new URL("api/analytics", address);
+  const post = () => mf.dispatchFetch(endpoint.toString(), {
+    method: "POST", headers: { Origin: endpoint.origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ event: "puzzle_complete", size: 7, difficulty: "easy" }),
+  });
+  assert.equal((await post()).status, 204);
+  assert.equal((await post()).status, 204);
+  const aggregate = await db.prepare("SELECT SUM(count) AS n FROM analytics_daily_ist WHERE event='puzzle_complete'").first();
+  assert.equal(aggregate.n, 2);
   browser = await chromium.launch({
     executablePath: process.env.PLAYWRIGHT_CHROME_PATH,
     args: ["--no-sandbox"],

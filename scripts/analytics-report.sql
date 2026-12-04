@@ -1,19 +1,18 @@
--- Run privately in the Cloudflare D1 console. No public analytics read API.
-SELECT day_utc, event, size, difficulty, count
-FROM analytics_daily ORDER BY day_utc DESC, event, size, difficulty;
+-- Private D1 console queries. The older analytics_daily UTC table is not merged.
+SELECT day_ist,event,size,difficulty,count FROM analytics_daily_ist
+ORDER BY day_ist DESC,event,size,difficulty;
 
--- Inventory and aggregate recent demand. Unique completions are per-browser
--- best effort, not a count of unique people or remaining puzzles per person.
-WITH demand AS (
-  SELECT size, difficulty,
-    SUM(CASE WHEN event='unique_complete' THEN count ELSE 0 END) AS completions,
-    SUM(CASE WHEN event='repeat_served' THEN count ELSE 0 END) AS repeats
-  FROM analytics_daily
-  WHERE day_utc >= date('now','-7 days') GROUP BY size,difficulty
+WITH modes(size,difficulty) AS (
+ VALUES (7,'easy'),(7,'medium'),(7,'hard'),(11,'easy'),(11,'medium'),(11,'hard'),(15,'easy'),(15,'medium'),(15,'hard')
+), stock AS (
+ SELECT size,difficulty,COUNT(*) AS published FROM puzzles WHERE published=1 GROUP BY size,difficulty
+), demand AS (
+ SELECT size,difficulty,SUM(CASE WHEN event='unique_complete' THEN count ELSE 0 END) AS completed,
+ SUM(CASE WHEN event='repeat_served' THEN count ELSE 0 END) AS repeats
+ FROM analytics_daily_ist WHERE day_ist >= date('now','+330 minutes','-6 days') GROUP BY size,difficulty
 )
-SELECT p.size,p.difficulty,COUNT(*) AS published_puzzles,
-       COALESCE(d.completions,0) AS recent_unique_completions,
-       COALESCE(d.repeats,0) AS recent_repeat_events
-FROM puzzles p LEFT JOIN demand d ON d.size=p.size AND d.difficulty=p.difficulty
-WHERE p.published=1 GROUP BY p.size,p.difficulty
-ORDER BY p.size,p.difficulty;
+SELECT m.size,m.difficulty,COALESCE(s.published,0) AS published,
+ COALESCE(d.completed,0) AS recent_completions,COALESCE(d.repeats,0) AS recent_repeats,
+ CASE WHEN COALESCE(s.published,0)<10 OR COALESCE(d.repeats,0)>=3 THEN 'review replenishment' ELSE 'monitor' END AS recommendation
+FROM modes m LEFT JOIN stock s USING(size,difficulty) LEFT JOIN demand d USING(size,difficulty)
+ORDER BY m.size,m.difficulty;

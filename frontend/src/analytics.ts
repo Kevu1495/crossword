@@ -1,7 +1,6 @@
 import type { Puzzle } from "./puzzle";
 
-type Event = "page_view" | "puzzle_start" | "puzzle_request" | "puzzle_complete" |
-  "unique_complete" | "reveal" | "restart" | "repeat_served";
+type Event = "page_view" | "puzzle_start" | "puzzle_request" | "puzzle_complete" | "unique_complete" | "reveal" | "restart" | "repeat_served" | "resume" | "switch_unfinished" | "reveal_letter" | "reveal_word" | "word_check" | "load_failed" | "solve_active_under_5m" | "solve_active_5_15m" | "solve_active_over_15m";
 type Mode = Pick<Puzzle, "size" | "difficulty">;
 const optOut = "crossword:analytics:disabled";
 const completedKey = "crossword:analytics:local-completions:v1";
@@ -20,7 +19,7 @@ export function setAnalyticsEnabled(enabled: boolean): void {
 }
 
 export function report(event: Event, mode?: Mode): void {
-  if (import.meta.env.VITE_USE_API !== "true" || !analyticsEnabled()) return;
+  if (import.meta.env.VITE_USE_API !== "true" || import.meta.env.VITE_ANALYTICS_ENABLED !== "true" || !analyticsEnabled()) return;
   try {
     // No IP, player ID, puzzle ID, typed letters, or precise timestamp is transmitted.
     void fetch("/api/analytics", {
@@ -59,4 +58,20 @@ export function recordCompletion(puzzle: Puzzle): void {
     localStorage.setItem(completedKey, JSON.stringify([...ids]));
     report("unique_complete", puzzle);
   } catch { /* no unique-completion claim if storage fails */ }
+}
+
+/** Lower-bound active time, in coarse bands; never send exact duration or interaction timestamps. */
+export class ActiveTime {
+  private last: number | undefined;
+  private total = 0;
+  touch(now = performance.now()): void {
+    if (this.last !== undefined) this.total += Math.max(0, Math.min(30_000, now - this.last));
+    this.last = now;
+  }
+  pause(): void { this.last = undefined; }
+  reset(): void { this.total = 0; this.last = undefined; }
+  band(): Event {
+    return this.total < 300_000 ? "solve_active_under_5m" :
+      this.total < 900_000 ? "solve_active_5_15m" : "solve_active_over_15m";
+  }
 }

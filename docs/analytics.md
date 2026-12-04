@@ -1,12 +1,21 @@
-# Aggregate analytics foundation
+# Aggregate crossword analytics
 
-This branch adds daily global event counters in D1. It does not create a visitor profile or a persistent server-side player identifier. Distinct completions are recorded locally in a new storage key; only aggregate completion events are sent. The existing crossword:v1, active, last and seen keys are untouched. Completed puzzles from before rollout are not counted retroactively. Events are best effort and can be missed or duplicated across browsers/storage resets; do not interpret as unique people. All dates are UTC storage buckets (not convertible to IST day totals); traffic analytics remain separate in Cloudflare. The footer provides a privacy notice and opt-out; DNT/GPC are honored. Review privacy requirements before release.
+No new footer, pop-up, cookies, visitor identifiers, raw IP addresses, device fingerprints, individual puzzle IDs, typed answers or exact interaction timestamps are collected by the custom analytics application. Browser-only distinct completion history stays local. DNT/GPC and existing local opt-out values are honored. The HTTP platform itself still processes requests normally. Existing Cloudflare traffic reports are separate. Do not use either source to identify or follow a particular visitor.
 
-## Release checklist
-1. Export production D1 to a private location and verify restore; preserve available historical aggregate traffic separately, never in public GitHub.
-2. Apply 0002_analytics.sql only to a staging DB and run CI/regression tests, including existing saved progress.
-3. Configure a Cloudflare rate limit for POST /api/analytics before enabling public collection. Origin validation does not authenticate bots; this is a low-volume best-effort endpoint.
-4. Verify privacy notice, opt-out, no identifying event data, and failure isolation.
-5. Apply the additive migration in production only after backup verification. Deploy and smoke-test. Roll back code if needed; keep the new table intact.
-6. Run scripts/analytics-report.sql privately in D1 console. Existing scheduled reviewed generation remains unchanged. Use mode demand and repeat counts to decide which inventory needs replenishment; do not automatically publish unreviewed puzzles.
-7. Later phases: authenticated aggregate dashboard, rate-limited automatic mode-specific replenishment, retention policy, and optional consent-based returning-player analytics. No exact device identity is available.
+Collection is OFF by default; set VITE_ANALYTICS_ENABLED=true when building only after privacy.kevinp.dev publishes an appropriate notice, applicable consent requirements are assessed, and rate limiting is configured. The server only accepts validated fixed-field counters. A public write-only endpoint can be abused by forged clients; origin checks are not authentication. The private report is read via authenticated D1 credentials, never a public endpoint.
+
+## Metrics
+- Page views, starts, requests, completions, local-first distinct completions, repeats, resets.
+- Resumed saved progress, switch away from unfinished puzzle (not necessarily permanent abandonment), check word, letter and word reveals, load failure.
+- Coarse estimated active interaction time bands for completed play segments; capped gaps, hidden/blur pauses, no exact solving duration. Reloads/resumes do not recover prior elapsed time. No per-player server report.
+- Published inventory by all nine modes, recent aggregate demand and repeat signals. Recent distinct completion events are not unique players, and do not imply depletion of inventory.
+- All new daily buckets are IST, starting at 00:00 IST. 0002 UTC table is preserved separately; 0003 adds a new table. No retrospective completion backfill.
+
+## Release gates
+1. Backup production D1 privately; verify recovery. Do not put exports or visitor data in the public repository.
+2. Apply migrations in isolated staging and run automated checks. Existing browser keys and puzzle tables unchanged.
+3. Publish external privacy policy and review applicable requirements, including opt-out mechanisms. If needed, enable a consent flow before collection.
+4. Configure endpoint rate limiting and retention; default collection remains OFF. No production deployment until gates are met.
+5. Apply additive migrations after verified backup and smoke-test. Keep tables on rollback.
+6. Run scripts/analytics-report.sql in authenticated D1 or scripts/analytics_dashboard.py locally using a read-only API token and private output path.
+7. Existing scheduled reviewed generator remains intact. Use aggregate replenishment recommendations to prioritize modes, and validate all new puzzles before publication.
