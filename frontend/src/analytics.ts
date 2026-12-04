@@ -2,63 +2,70 @@ import type { Puzzle } from "./puzzle";
 
 type Event = "page_view" | "puzzle_start" | "puzzle_request" | "puzzle_complete" | "unique_complete" | "reveal" | "restart" | "repeat_served" | "resume" | "switch_unfinished" | "reveal_letter" | "reveal_word" | "word_check" | "load_failed" | "solve_active_under_5m" | "solve_active_5_15m" | "solve_active_over_15m";
 type Mode = Pick<Puzzle, "size" | "difficulty">;
-const optOut = "crossword:analytics:disabled";
-const completedKey = "crossword:analytics:local-completions:v1";
+const preferenceKey = "crossword:analytics:consent:v2";
+const tokenKey = "crossword:analytics:token:v2";
+const expiresKey = "crossword:analytics:expires:v2";
 let pageReported = false;
-
+export const featureEnabled = import.meta.env.VITE_USE_API === "true" && import.meta.env.VITE_ANALYTICS_ENABLED === "true";
+export type Preference = "ask"|"accepted"|"rejected"|"pending-delete";
+export function privacySignal(): boolean {
+  const n=navigator as Navigator & {globalPrivacyControl?:boolean};
+  return n.globalPrivacyControl===true || n.doNotTrack==="1";
+}
+export function preference(): Preference {
+  try {
+    const value=localStorage.getItem(preferenceKey);
+    if(value==="pending-delete"||value==="rejected")return value;
+    if(value==="accepted" && localStorage.getItem(tokenKey))return Number(localStorage.getItem(expiresKey))>Date.now()?"accepted":"ask";
+    return "ask";
+  } catch {return "rejected";}
+}
+function post(payload: object) {
+  return fetch("/api/analytics",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),credentials:"omit",referrerPolicy:"no-referrer",keepalive:true});
+}
 export function analyticsEnabled(): boolean {
+  return featureEnabled && !privacySignal() && preference()==="accepted";
+}
+export async function acceptPreference(): Promise<boolean> {
+  if(!featureEnabled||privacySignal())return false;
   try {
-    const privacy = navigator as Navigator & { globalPrivacyControl?: boolean };
-    return localStorage.getItem(optOut) !== "true" &&
-      privacy.globalPrivacyControl !== true && navigator.doNotTrack !== "1";
-  } catch { return false; }
+    if(localStorage.getItem(tokenKey) && !await withdrawPreference())return false;
+    const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
+    // Store token first so an interrupted registration can still be deleted.
+    localStorage.setItem(tokenKey,token);
+    localStorage.setItem(preferenceKey,"pending-delete");
+    const res=await post({action:"register",token});
+    if(!res.ok)return false;
+    localStorage.setItem(expiresKey,String(Date.now()+89*86400000));
+    localStorage.setItem(preferenceKey,"accepted");
+    pageReported=false;reportPage();return true;
+  }catch{return false;}
 }
-
-export function setAnalyticsEnabled(enabled: boolean): void {
-  try { localStorage.setItem(optOut, String(!enabled)); } catch { /* optional */ }
-}
-
-export function report(event: Event, mode?: Mode): void {
-  if (import.meta.env.VITE_USE_API !== "true" || import.meta.env.VITE_ANALYTICS_ENABLED !== "true" || !analyticsEnabled()) return;
+export async function withdrawPreference(): Promise<boolean>{
   try {
-    // No IP, player ID, puzzle ID, typed letters, or precise timestamp is transmitted.
-    void fetch("/api/analytics", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ event, size: mode?.size ?? 0, difficulty: mode?.difficulty ?? "none" }),
-      keepalive: true, credentials: "omit", referrerPolicy: "no-referrer",
-    }).catch(() => {});
-  } catch { /* analytics must never affect play */ }
+    const token=localStorage.getItem(tokenKey);
+    localStorage.setItem(preferenceKey,token?"pending-delete":"rejected");
+    if(token){
+      const res=await post({action:"withdraw",token});
+      if(!res.ok)return false;
+    }
+    localStorage.removeItem(tokenKey);localStorage.removeItem(expiresKey);
+    localStorage.setItem(preferenceKey,"rejected");return true;
+  }catch{return false;}
 }
-
-export function reportPage(): void {
-  if (pageReported) return;
-  pageReported = true;
-  report("page_view");
-}
-
-function localCompleted(): string[] {
+export function report(event: Event, mode?: Mode, puzzleId?:string):void {
+  if(!analyticsEnabled())return;
   try {
-    const ids: unknown = JSON.parse(localStorage.getItem(completedKey) ?? "[]");
-    return Array.isArray(ids) ? ids.filter((id): id is string =>
-      typeof id === "string" && /^[a-f0-9]{20}$/.test(id)) : [];
-  } catch { return []; }
+    const token=localStorage.getItem(tokenKey);
+    if(!token)return;
+    void post({action:"event",token,event,size:mode?.size??0,difficulty:mode?.difficulty??"none",puzzle_id:event==="puzzle_complete"?puzzleId:null}).catch(()=>{});
+  }catch{/* optional telemetry never affects play */}
 }
-
-export function localCompletionCount(): number {
-  return new Set(localCompleted()).size;
+export function reportPage():void {
+  if(pageReported||!analyticsEnabled())return;
+  pageReported=true;report("page_view");
 }
-
-export function recordCompletion(puzzle: Puzzle): void {
-  report("puzzle_complete", puzzle);
-  try {
-    const ids = new Set(localCompleted());
-    if (ids.has(puzzle.id)) return;
-    ids.add(puzzle.id);
-    // Local-only history. Existing crossword storage keys are never rewritten.
-    localStorage.setItem(completedKey, JSON.stringify([...ids]));
-    report("unique_complete", puzzle);
-  } catch { /* no unique-completion claim if storage fails */ }
-}
+export function recordCompletion(puzzle: Puzzle):void {report("puzzle_complete",puzzle,puzzle.id);}
 
 /** Lower-bound active time, in coarse bands; never send exact duration or interaction timestamps. */
 export class ActiveTime {

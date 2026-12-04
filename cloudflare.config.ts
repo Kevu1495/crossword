@@ -28,6 +28,6 @@ export default defineConfig({
       traces: { enabled: true, headSamplingRate: 0.1 },
     },
     domains: ["crossword.kevinp.dev"],
-    workersDev: true,
+    workersDev: false,
   },
 });
