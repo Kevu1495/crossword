@@ -1,0 +1,25 @@
+name: Purge expired optional analytics
+on:
+  schedule:
+    - cron: '11 19 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: analytics-retention
+  cancel-in-progress: false
+jobs:
+  purge:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_DATABASE_ID: ${{ secrets.CLOUDFLARE_DATABASE_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 scripts/purge_expired_analytics.py
