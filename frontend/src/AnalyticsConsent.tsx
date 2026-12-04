@@ -42,7 +42,7 @@ export default function AnalyticsConsent(){
   return <aside className="analytics-preferences" aria-label="Privacy preferences">
     {open?<section className="analytics-banner" aria-labelledby="analytics-heading">
       <h2 id="analytics-heading">Optional puzzle analytics</h2>
-      <p>Share this browser’s puzzle progress and other usage stats to help improve puzzles.</p>
+      <p>Share this browser’s puzzle progress and <a href="https://privacy.kevinp.dev/crossword" target="_blank" rel="noreferrer">other usage stats</a> to help improve puzzles.</p>
       <p className="analytics-status" role="status">{status}</p>
       {blocked&&<p id="privacy-block-reason">Your browser sends a Do Not Track or Global Privacy Control signal. We respect it, so analytics stays off.</p>}
       {!available&&<p>Analytics is currently unavailable.</p>}
@@ -51,7 +51,7 @@ export default function AnalyticsConsent(){
         <button disabled={busy} onClick={()=>void change(false)}>{choice==="accepted"||choice==="pending-delete"?"Withdraw & delete":"Reject optional"}</button>
         <button disabled={busy||!featureEnabled||!available||blocked||choice==="accepted"||choice==="pending-delete"} aria-describedby={blocked?"privacy-block-reason":undefined} onClick={()=>void change(true)}>Accept analytics</button>
       </div>
-      <div className="analytics-links"><a href="https://privacy.kevinp.dev/crossword" target="_blank" rel="noreferrer">Privacy notice</a><button onClick={()=>setOpen(false)} disabled={busy}>Continue playing</button></div>
+      <div className="analytics-links"><button onClick={()=>setOpen(false)} disabled={busy}>Continue playing</button></div>
       <p className="analytics-note">Either choice lets you play normally. Change your preference anytime.</p>
     </section>:<button className="analytics-settings" onClick={()=>{setBlocked(privacySignal());setChoice(preference());setOpen(true);}}>Privacy settings</button>}
   </aside>;

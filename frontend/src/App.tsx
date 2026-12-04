@@ -720,6 +720,7 @@ export default function App() {
             </p>
           </details>
           <Flower small />
+          <a href="https://privacy.kevinp.dev/crossword" target="_blank" rel="noreferrer">Privacy policy</a>
         </footer>
       </main>
       <AnalyticsConsent />
