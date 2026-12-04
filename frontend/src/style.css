@@ -868,3 +868,5 @@ dialog::backdrop {
 .analytics-links{justify-content:flex-end}
 
 .analytics-guide{font-size:.77rem;margin:6px 0;padding:6px 8px;border:1px solid #c9d1c4;border-radius:6px}.analytics-guide summary{cursor:pointer;font-weight:600}.analytics-guide dl{margin:8px 0;display:grid;grid-template-columns:minmax(70px,auto) 1fr;gap:5px 8px;line-height:1.35}.analytics-guide dt{font-weight:600}.analytics-guide dd{margin:0}.analytics-guide p{font-size:.73rem}.analytics-guide summary:focus-visible{outline:3px solid #455a45;outline-offset:2px}
+
+.analytics-policy{margin-right:auto;color:inherit;text-underline-offset:2px}.analytics-policy:focus-visible{outline:2px solid #a86f78;outline-offset:3px}

@@ -721,7 +721,6 @@ export default function App() {
           </details>
           <Flower small />
           <nav className="footer-privacy" aria-label="Privacy">
-            <a href="https://privacy.kevinp.dev/crossword" target="_blank" rel="noreferrer">Privacy policy</a>
             <AnalyticsConsent />
           </nav>
         </footer>
