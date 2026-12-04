@@ -1,6 +1,8 @@
 name: Deploy crossword
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 permissions:
   contents: read
 concurrency:
@@ -8,6 +10,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    # Explicit release marker only; ordinary main pushes do not deploy.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[deploy-crossword-analytics]')
     runs-on: ubuntu-24.04
     environment: production
     env:

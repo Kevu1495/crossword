@@ -43,7 +43,7 @@ try {
   const address = await mf.ready;
   const db = await mf.getD1Database("DB");
   // This migration has no triggers or semicolons inside string literals.
-  for (const migration of ["0001_initial.sql", "0002_analytics.sql", "0003_analytics_ist.sql"])
+  for (const migration of ["0001_initial.sql", "0002_analytics.sql", "0003_analytics_ist.sql", "0004_analytics_settings.sql"])
   for (const sql of readFileSync(`worker/migrations/${migration}`, "utf8")
     .split(";")
     .map((s) => s.trim())
@@ -79,6 +79,8 @@ try {
     method: "POST", headers: { Origin: endpoint.origin, "Content-Type": "application/json" },
     body: JSON.stringify({ event: "puzzle_complete", size: 7, difficulty: "easy" }),
   });
+  assert.equal((await post()).status, 503);
+  await db.prepare("INSERT INTO analytics_settings(id,enabled) VALUES(1,1)").run();
   assert.equal((await post()).status, 204);
   assert.equal((await post()).status, 204);
   const aggregate = await db.prepare("SELECT SUM(count) AS n FROM analytics_daily_ist WHERE event='puzzle_complete'").first();
