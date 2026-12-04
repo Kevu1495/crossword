@@ -43,7 +43,7 @@ try {
   const address = await mf.ready;
   const db = await mf.getD1Database("DB");
   // This migration has no triggers or semicolons inside string literals.
-  for (const migration of ["0001_initial.sql", "0002_analytics.sql", "0003_analytics_ist.sql", "0004_analytics_settings.sql"])
+  for (const migration of ["0001_initial.sql", "0002_analytics.sql", "0003_analytics_ist.sql", "0004_analytics_settings.sql", "0005_consent_analytics.sql"])
   for (const sql of readFileSync(`worker/migrations/${migration}`, "utf8")
     .split(";")
     .map((s) => s.trim())
@@ -74,17 +74,34 @@ try {
         .first();
       if (count.n > 1) assert.notEqual(next.id, puzzle.id);
     }
-  const endpoint = new URL("api/analytics", address);
-  const post = () => mf.dispatchFetch(endpoint.toString(), {
-    method: "POST", headers: { Origin: endpoint.origin, "Content-Type": "application/json" },
-    body: JSON.stringify({ event: "puzzle_complete", size: 7, difficulty: "easy" }),
+  const endpoint = new URL("https://crossword.kevinp.dev/api/analytics");
+  const token = "a".repeat(64);
+  const post = (payload, extra = {}) => mf.dispatchFetch(endpoint.toString(), {
+    method: "POST", headers: { Origin: endpoint.origin, "Content-Type": "application/json", ...extra },
+    body: JSON.stringify(payload),
   });
-  assert.equal((await post()).status, 503);
+  const registration = {action:"register",token};
+  const puzzle = await db.prepare("SELECT id FROM puzzles WHERE published=1 AND size=7 AND difficulty='easy' LIMIT 1").first();
+  assert.ok(puzzle.id);
+  const completion={action:"event",token,event:"puzzle_complete",size:7,difficulty:"easy",puzzle_id:puzzle.id};
+  assert.equal((await post(registration)).status, 503);
   await db.prepare("INSERT INTO analytics_settings(id,enabled) VALUES(1,1)").run();
-  assert.equal((await post()).status, 204);
-  assert.equal((await post()).status, 204);
-  const aggregate = await db.prepare("SELECT SUM(count) AS n FROM analytics_daily_ist WHERE event='puzzle_complete'").first();
-  assert.equal(aggregate.n, 2);
+  assert.equal((await post(completion)).status, 410);
+  assert.equal((await post(registration,{"Sec-GPC":"1"})).status,403);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browsers").first()).n,0);
+  assert.equal((await post(registration)).status,204);
+  assert.equal((await post(completion)).status,204);
+  assert.equal((await post(completion)).status,204);
+  assert.equal((await db.prepare("SELECT SUM(count) AS n FROM analytics_daily_ist WHERE event='puzzle_complete'").first()).n,2);
+  assert.equal((await db.prepare("SELECT SUM(count) AS n FROM analytics_daily_ist WHERE event='unique_complete'").first()).n,1);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browser_completed").first()).n,1);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browsers WHERE browser_key=?1").bind(token).first()).n,0);
+  assert.equal((await post({action:"withdraw",token})).status,204);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browsers").first()).n,0);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browser_completed").first()).n,0);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browser_daily").first()).n,0);
+  assert.equal((await post(completion)).status,410);
+  await db.prepare("UPDATE analytics_settings SET enabled=0 WHERE id=1").run();
   browser = await chromium.launch({
     executablePath: process.env.PLAYWRIGHT_CHROME_PATH,
     args: ["--no-sandbox"],
