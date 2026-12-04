@@ -1,0 +1,21 @@
+# Aggregate crossword analytics
+
+No new footer, pop-up, cookies, visitor identifiers, raw IP addresses, device fingerprints, individual puzzle IDs, typed answers or exact interaction timestamps are collected by the custom analytics application. Browser-only distinct completion history stays local. DNT/GPC and existing local opt-out values are honored. The HTTP platform itself still processes requests normally. Existing Cloudflare traffic reports are separate. Do not use either source to identify or follow a particular visitor.
+
+Collection is OFF by default on both client and server. To activate later, set VITE_ANALYTICS_ENABLED=true when building and explicitly enable analytics_settings id=1 only after privacy.kevinp.dev publishes an appropriate notice, applicable consent requirements are assessed, and rate limiting is configured. The server only accepts validated fixed-field counters. A public write-only endpoint can be abused by forged clients; origin checks are not authentication. The private report is read via authenticated D1 credentials, never a public endpoint.
+
+## Metrics
+- Page views, starts, requests, completions, local-first distinct completions, repeats, resets.
+- Resumed saved progress, switch away from unfinished puzzle (not necessarily permanent abandonment), check word, letter and word reveals, load failure.
+- Coarse estimated active interaction time bands for completed play segments; capped gaps, hidden/blur pauses, no exact solving duration. Reloads/resumes do not recover prior elapsed time. No per-player server report.
+- Published inventory by all nine modes, recent aggregate demand and repeat signals. Recent distinct completion events are not unique players, and do not imply depletion of inventory.
+- All new daily buckets are IST, starting at 00:00 IST. 0002 UTC table is preserved separately; 0003 adds a new table. No retrospective completion backfill.
+
+## Release gates
+1. Backup production D1 privately; verify recovery. Do not put exports or visitor data in the public repository.
+2. Apply migrations in isolated staging and run automated checks. Existing browser keys and puzzle tables unchanged.
+3. Publish external privacy policy and review applicable requirements, including opt-out mechanisms. If needed, enable a consent flow before collection.
+4. Configure endpoint rate limiting and retention; default collection remains OFF. Disabled code may be deployed before activation; no collection until gates are met.
+5. Apply additive migrations after a private export and recovery bookmark, verify restore separately before activation, and smoke-test. Keep tables on rollback. Deployment supports the existing manual dispatch and explicit [deploy-crossword-analytics] marker on a main push; ordinary pushes do not deploy.
+6. Run scripts/analytics-report.sql in authenticated D1 or scripts/analytics_dashboard.py locally using a read-only API token and private output path.
+7. Existing scheduled reviewed generator remains intact by default. After staging, migrations, policy and rate-limit verification, set GitHub repository variable CROSSWORD_DEMAND_REPLENISHMENT=true to enable bounded demand-driven generation (up to three modes, two candidates per mode per run). It checks all currently published and unpublished D1 puzzles for duplicate IDs/answers before generating. If the approved vocabulary is exhausted the job is a no-op; never relax editorial or grid quality. The existing publication step remains idempotent; no puzzle deletion.

@@ -20,8 +20,17 @@ jobs:
       - run: python3 -m unittest discover -s generator/tests -v
       - name: Generate reviewed puzzles
         id: batch
+        env:
+          DEMAND_REPLENISHMENT: ${{ vars.CROSSWORD_DEMAND_REPLENISHMENT }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_DATABASE_ID: ${{ secrets.CLOUDFLARE_DATABASE_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          python3 generator/batch.py --count 2 --allow-empty
+          if [ "$DEMAND_REPLENISHMENT" = "true" ]; then
+            python3 scripts/replenish_inventory.py
+          else
+            python3 generator/batch.py --count 2 --allow-empty
+          fi
           python3 -c 'import json, os; puzzles=json.load(open("generator/datasets/batch.json")); open(os.environ["GITHUB_OUTPUT"], "a").write(f"count={len(puzzles)}\n"); open(os.environ["GITHUB_STEP_SUMMARY"], "a").write(f"Generated {len(puzzles)} new reviewed puzzles.\n" + ("No additions: expand the approved clue bank to replenish inventory. Existing puzzles are unchanged.\n" if not puzzles else ""))'
       - uses: actions/upload-artifact@v4
         with:
