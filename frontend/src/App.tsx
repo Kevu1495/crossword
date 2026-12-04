@@ -426,7 +426,7 @@ export default function App() {
       <main>
         <section className="intro">
           <span className="eyebrow">
-            <span aria-hidden="true">✦</span> A SMALL MOMENT, JUST FOR YOU
+            <span aria-hidden="true">✦</span> A SMALL MOMENT, JUST FOR V
           </span>
           <h1>
             A little crossword.
