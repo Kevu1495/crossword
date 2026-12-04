@@ -42,7 +42,8 @@ export default function AnalyticsConsent(){
   return <aside className="analytics-preferences" aria-label="Privacy preferences">
     {open?<section className="analytics-banner" aria-labelledby="analytics-heading">
       <h2 id="analytics-heading">Optional puzzle analytics</h2>
-      <p>Share this browser’s puzzle progress, country and broad device details for up to 90 days to help improve puzzles. No login, answers or raw IP addresses are stored in this feature.</p>
+      <p>Share puzzle progress and other stats to help improve puzzles.</p>
+      <details className="analytics-details"><summary>What is shared?</summary><p>Browser-linked puzzle progress, country, broad device details and gameplay statistics, retained for up to 90 days. No login, answers or raw IP addresses are stored in this feature.</p></details>
       <p className="analytics-status" role="status">{status}</p>
       {blocked&&<p id="privacy-block-reason">Your browser sends a Do Not Track or Global Privacy Control signal. We respect it, so analytics stays off.</p>}
       {!available&&<p>Analytics is currently unavailable.</p>}
