@@ -25,3 +25,6 @@ The consent banner is disabled by the build flag until release. The server gate 
 
 ### Saved progress sync
 The revised single Accept analytics choice covers locally saved completed puzzle IDs and future activity. Previously consenting browsers must confirm the revised choice before importing history; their existing live records remain intact. Only completed IDs are uploaded, never letters. Imported completions are deduplicated and tagged as saved progress without fabricated dates or daily events. Withdrawal and expiry delete them with the browser profile. Historical progress is limited to retained local saves and the local completion ledger.
+
+### Detailed dashboard
+The private read-only dashboard presents global consented event totals, a UTC daily chart, puzzle-mode demand, stock gap, engagement and coarse active-time bands, current profile breakdowns, and separate archived Cloudflare HTTP counts. No new collection or retention is introduced. Browser filters apply only to the inventory section. Ratios compare event counts rather than tracking sessions or people.

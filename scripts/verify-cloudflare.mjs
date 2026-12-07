@@ -113,6 +113,17 @@ try {
   assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browser_completed").first()).n,0);
   assert.equal((await db.prepare("SELECT count(*) AS n FROM analytics_browser_daily_utc").first()).n,0);
   assert.equal((await post(completion)).status,410);
+  // Exercise dashboard SQL against isolated D1.
+  const {default:adminWorker,renderDashboard}=await import("../admin/analytics-worker.js");
+  assert.equal((await adminWorker.fetch(new Request("https://analytics.kevinp.dev/"),{})).status,403);
+  for(const suffix of ["?days=7","?days=30&country=CA","?days=90&device=desktop"]){
+    const response=await renderDashboard(new Request("https://analytics.kevinp.dev/"+suffix),{DB:db});
+    assert.equal(response.status,200);
+    const html=await response.text();
+    for(const label of ["Daily gameplay trend","Puzzle size and difficulty","Consented browser breakdown","Inventory & demand","Historical HTTP traffic"])assert.ok(html.includes(label));
+    assert.match(response.headers.get("Cache-Control"),/no-store/);
+  }
+  console.log("Verified dashboard SQL, reporting periods, filters, and anonymous access denial.");
   await db.prepare("UPDATE analytics_settings SET enabled=0 WHERE id=1").run();
   browser = await chromium.launch({
     executablePath: process.env.PLAYWRIGHT_CHROME_PATH,
