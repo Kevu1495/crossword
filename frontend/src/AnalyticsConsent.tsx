@@ -7,7 +7,6 @@ export default function AnalyticsConsent(){
   const [history,setHistory]=useState(historyAllowed);
   const [blocked,setBlocked]=useState(privacySignal);
   const [open,setOpen]=useState(false);
-  const [settingsOpened,setSettingsOpened]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   useEffect(()=>{
@@ -66,9 +65,9 @@ export default function AnalyticsConsent(){
         <button disabled={busy} onClick={()=>void change(false)}>{choice==="accepted"||choice==="pending-delete"?"Withdraw & delete":"Reject optional"}</button>
         <button disabled={busy||!featureEnabled||!available||blocked||(choice==="accepted"&&history)||choice==="pending-delete"} aria-describedby={blocked?"privacy-block-reason":undefined} onClick={()=>void change(true)}>Accept analytics</button>
       </div>
-      <div className="analytics-links">{settingsOpened&&<a className="analytics-policy" href="https://privacy.kevinp.dev/crossword" target="_blank" rel="noreferrer">Privacy policy</a>}<button onClick={()=>setOpen(false)} disabled={busy}>Continue playing</button></div>
+      <div className="analytics-links"><button onClick={()=>setOpen(false)} disabled={busy}>Continue playing</button></div>
       <p className="analytics-note">Either choice lets you play normally. Change your preference anytime.</p>
     </section>}
-    {!open&&<button className="analytics-settings" onClick={()=>{setBlocked(privacySignal());setChoice(preference());setHistory(historyAllowed());setSettingsOpened(true);setOpen(true);}}>Privacy settings</button>}
+    {!open&&<button className="analytics-settings" onClick={()=>{setBlocked(privacySignal());setChoice(preference());setHistory(historyAllowed());setOpen(true);}}>Privacy settings</button>}
   </aside>;
 }
